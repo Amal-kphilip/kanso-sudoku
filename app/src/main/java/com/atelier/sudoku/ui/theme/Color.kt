@@ -29,10 +29,10 @@ data class SudokuBoardColors(
 )
 
 /**
- * True Liquid Glass material tokens:
- * - Ultra-low-opacity translucent white tints (0.06–0.12 in Dark, 0.55–0.75 in Light)
- * - Rich, higher-contrast ambient light pools refracting behind the glass
- * - Directional 1dp vertical specular rim light (bright white top -> near-transparent bottom)
+ * Adaptive Liquid Glass material tokens with 4 harmonized drifting ambient orbs:
+ * - Ultra-translucent fills (White 0.07–0.12 in Dark Mode; 0.58–0.74 in Light Mode)
+ * - Rich obsidian (#0B0D12) / clean off-white (#F5F7FA) canvases
+ * - Crisp 1dp vertical specular rim light (bright white top -> near-transparent bottom)
  */
 @Immutable
 data class GlassPalette(
@@ -41,23 +41,24 @@ data class GlassPalette(
     val backdropOrbPrimary: Color,
     val backdropOrbSecondary: Color,
     val backdropOrbTertiary: Color,
-    /** Standard translucent card / container tint */
+    val backdropOrbQuaternary: Color,
+    /** Standard translucent card / board / dock tint */
     val surfaceFill: Color,
-    /** Slightly brighter uniform glass tint for interactive pills, keys & buttons */
+    /** Airy uniform glass tint for interactive pills, buttons & 1–9 number keys */
     val interactiveFill: Color,
-    /** Higher-contrast frosted glass tint for floating overlays/dialogs over blurred content */
+    /** Frosted glass tint for floating sibling dialogs & sheets over blurred gameplay */
     val modalFill: Color,
-    /** Subtle recessed track for segmented controls & toggles */
+    /** Recessed track for segmented controls & switches */
     val controlTrack: Color,
-    /** Vertical specular rim: top edge catching overhead light */
+    /** Vertical specular rim: bright top edge catching overhead light */
     val specularRimTop: Color,
-    /** Vertical specular rim: gentle mid fade */
+    /** Vertical specular rim: smooth mid falloff */
     val specularRimMid: Color,
     /** Vertical specular rim: near-transparent bottom edge */
     val specularRimBottom: Color,
-    /** Whisper-thin top edge specular sheen */
+    /** Subtle top-lip specular catch-light */
     val topSheen: Color,
-    /** Hairline divider inside glass groups */
+    /** Hairline divider inside grouped glass containers */
     val divider: Color,
     /** Soft scrim behind sibling overlays */
     val overlayScrim: Color,
@@ -72,7 +73,7 @@ val LocalGlassPalette = staticCompositionLocalOf {
     WarmPaperLightGlass
 }
 
-// ---------------- 1. WARM PAPER (Sunlit Crystal Light / Emerald-Amber Smoked Dark) ----------------
+// ---------------- 1. WARM PAPER (Luminous Alabaster Light / Obsidian Emerald-Amber Dark) ----------------
 
 val WarmPaperLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF0C6B52),
@@ -87,11 +88,11 @@ val WarmPaperLightScheme: ColorScheme = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFF9DDD2),
     onTertiaryContainer = Color(0xFF3E1608),
-    background = Color(0xFFEDE8DF),
+    background = Color(0xFFF5F6F8),
     onBackground = Color(0xFF141311),
-    surface = Color(0xFFFCFBF8),
+    surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF141311),
-    surfaceVariant = Color(0xFFEAE4DA),
+    surfaceVariant = Color(0xFFEAE6DF),
     onSurfaceVariant = Color(0xFF4F4942),
     outline = Color(0xFF8C847A),
     outlineVariant = Color(0xFFD5CEC3),
@@ -103,18 +104,19 @@ val WarmPaperLightScheme: ColorScheme = lightColorScheme(
 
 val WarmPaperLightGlass = GlassPalette(
     isDark = false,
-    backdropBase = Color(0xFFECE6DC),
-    backdropOrbPrimary = Color(0xFF7FDAC0),
-    backdropOrbSecondary = Color(0xFFF7BC8E),
-    backdropOrbTertiary = Color(0xFFA2CAF8),
+    backdropBase = Color(0xFFF5F7FA),
+    backdropOrbPrimary = Color(0xFF8CE2C8),    // soft mint-sage wash
+    backdropOrbSecondary = Color(0xFFF9C8A2),  // warm soft peach
+    backdropOrbTertiary = Color(0xFFA6CEFA),   // pale sky blue
+    backdropOrbQuaternary = Color(0xFFE7D7C2), // warm alabaster glow
     surfaceFill = Color.White.copy(alpha = 0.58f),
     interactiveFill = Color.White.copy(alpha = 0.72f),
-    modalFill = Color.White.copy(alpha = 0.78f),
-    controlTrack = Color.Black.copy(alpha = 0.08f),
+    modalFill = Color.White.copy(alpha = 0.80f),
+    controlTrack = Color.Black.copy(alpha = 0.075f),
     specularRimTop = Color.White.copy(alpha = 0.92f),
     specularRimMid = Color.White.copy(alpha = 0.42f),
     specularRimBottom = Color.White.copy(alpha = 0.14f),
-    topSheen = Color.White.copy(alpha = 0.30f),
+    topSheen = Color.White.copy(alpha = 0.28f),
     divider = Color.Black.copy(alpha = 0.09f),
     overlayScrim = Color(0x2E12100E),
     accentGlow = Color(0x380C6B52)
@@ -153,11 +155,11 @@ val WarmPaperDarkScheme: ColorScheme = darkColorScheme(
     onTertiary = Color(0xFF471A0A),
     tertiaryContainer = Color(0xFF5C2B1A),
     onTertiaryContainer = Color(0xFFFFDDD2),
-    background = Color(0xFF0A0B0D),
+    background = Color(0xFF0B0D12),
     onBackground = Color(0xFFF6F2EC),
-    surface = Color(0xFF151618),
+    surface = Color(0xFF15171F),
     onSurface = Color(0xFFF6F2EC),
-    surfaceVariant = Color(0xFF222326),
+    surfaceVariant = Color(0xFF222530),
     onSurfaceVariant = Color(0xFFB3ABA2),
     outline = Color(0xFF726A61),
     outlineVariant = Color(0xFF342F2B),
@@ -167,14 +169,15 @@ val WarmPaperDarkScheme: ColorScheme = darkColorScheme(
 
 val WarmPaperDarkGlass = GlassPalette(
     isDark = true,
-    backdropBase = Color(0xFF090A0C),
-    backdropOrbPrimary = Color(0xFF0D7D60),
-    backdropOrbSecondary = Color(0xFFA84C24),
-    backdropOrbTertiary = Color(0xFF16527A),
-    surfaceFill = Color.White.copy(alpha = 0.07f),
-    interactiveFill = Color.White.copy(alpha = 0.11f),
-    modalFill = Color(0xAD14171D),
-    controlTrack = Color.White.copy(alpha = 0.06f),
+    backdropBase = Color(0xFF0B0D12),
+    backdropOrbPrimary = Color(0xFF0D7E62),    // deep emerald glow
+    backdropOrbSecondary = Color(0xFFA64B26),  // warm amber-terracotta
+    backdropOrbTertiary = Color(0xFF1D408C),   // midnight sapphire
+    backdropOrbQuaternary = Color(0xFF632B6C), // muted plum accent
+    surfaceFill = Color.White.copy(alpha = 0.075f),
+    interactiveFill = Color.White.copy(alpha = 0.12f),
+    modalFill = Color(0xB8111520),
+    controlTrack = Color.White.copy(alpha = 0.065f),
     specularRimTop = Color.White.copy(alpha = 0.45f),
     specularRimMid = Color.White.copy(alpha = 0.14f),
     specularRimBottom = Color.White.copy(alpha = 0.05f),
@@ -185,7 +188,7 @@ val WarmPaperDarkGlass = GlassPalette(
 )
 
 val WarmPaperDarkBoardColors = SudokuBoardColors(
-    boardSurface = Color.White.copy(alpha = 0.06f),
+    boardSurface = Color.White.copy(alpha = 0.07f),
     gridHairline = Color.White.copy(alpha = 0.12f),
     subgridBorder = Color.White.copy(alpha = 0.36f),
     outerBorder = Color.White.copy(alpha = 0.32f),
@@ -204,7 +207,7 @@ val WarmPaperDarkBoardColors = SudokuBoardColors(
     waveHighlightFill = Color(0x5949C9A2)
 )
 
-// ---------------- 2. SLATE INK (iOS Glacier Crystal / Midnight Sapphire Aurora) ----------------
+// ---------------- 2. SLATE INK (iOS Glacier Light / Midnight Sapphire-Indigo-Plum Dark) ----------------
 
 val SlateInkLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF007AFF),
@@ -216,7 +219,7 @@ val SlateInkLightScheme: ColorScheme = lightColorScheme(
     secondaryContainer = Color(0xFFE3EAF4),
     onSecondaryContainer = Color(0xFF0F172A),
     tertiary = Color(0xFF5E5CE6),
-    background = Color(0xFFE6EEF9),
+    background = Color(0xFFF5F7FA),
     onBackground = Color(0xFF0C1320),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF0C1320),
@@ -230,18 +233,19 @@ val SlateInkLightScheme: ColorScheme = lightColorScheme(
 
 val SlateInkLightGlass = GlassPalette(
     isDark = false,
-    backdropBase = Color(0xFFE6EEF9),
-    backdropOrbPrimary = Color(0xFF84BEFF),
-    backdropOrbSecondary = Color(0xFFB7A4FF),
-    backdropOrbTertiary = Color(0xFF7CE8F2),
+    backdropBase = Color(0xFFF5F7FA),
+    backdropOrbPrimary = Color(0xFF94C9FF),    // pale sky blue
+    backdropOrbSecondary = Color(0xFFC7B8FF),  // soft lavender
+    backdropOrbTertiary = Color(0xFFFBCBB0),   // soft peach
+    backdropOrbQuaternary = Color(0xFF99E8F2), // crisp aqua mist
     surfaceFill = Color.White.copy(alpha = 0.58f),
     interactiveFill = Color.White.copy(alpha = 0.74f),
-    modalFill = Color.White.copy(alpha = 0.80f),
-    controlTrack = Color(0x170F2342),
-    specularRimTop = Color.White.copy(alpha = 0.95f),
+    modalFill = Color.White.copy(alpha = 0.82f),
+    controlTrack = Color(0x160F2342),
+    specularRimTop = Color.White.copy(alpha = 0.94f),
     specularRimMid = Color.White.copy(alpha = 0.44f),
     specularRimBottom = Color.White.copy(alpha = 0.15f),
-    topSheen = Color.White.copy(alpha = 0.34f),
+    topSheen = Color.White.copy(alpha = 0.32f),
     divider = Color(0x160F1D33),
     overlayScrim = Color(0x2E091324),
     accentGlow = Color(0x3D007AFF)
@@ -277,11 +281,11 @@ val SlateInkDarkScheme: ColorScheme = darkColorScheme(
     secondaryContainer = Color(0xFF1A2438),
     onSecondaryContainer = Color(0xFFE2E8F0),
     tertiary = Color(0xFFA79CFF),
-    background = Color(0xFF060913),
+    background = Color(0xFF0B0D12),
     onBackground = Color(0xFFF4F7FD),
-    surface = Color(0xFF101624),
+    surface = Color(0xFF121622),
     onSurface = Color(0xFFF4F7FD),
-    surfaceVariant = Color(0xFF1D273B),
+    surfaceVariant = Color(0xFF1D2436),
     onSurfaceVariant = Color(0xFF9EB0C9),
     outline = Color(0xFF63748F),
     outlineVariant = Color(0xFF26334A),
@@ -291,14 +295,15 @@ val SlateInkDarkScheme: ColorScheme = darkColorScheme(
 
 val SlateInkDarkGlass = GlassPalette(
     isDark = true,
-    backdropBase = Color(0xFF050812),
-    backdropOrbPrimary = Color(0xFF1856DB),
-    backdropOrbSecondary = Color(0xFF5E22C4),
-    backdropOrbTertiary = Color(0xFF0B7B99),
-    surfaceFill = Color.White.copy(alpha = 0.07f),
-    interactiveFill = Color.White.copy(alpha = 0.11f),
-    modalFill = Color(0xB30F1524),
-    controlTrack = Color.White.copy(alpha = 0.06f),
+    backdropBase = Color(0xFF0B0D12),
+    backdropOrbPrimary = Color(0xFF1B52D6),    // midnight sapphire
+    backdropOrbSecondary = Color(0xFF5429B8),  // muted indigo
+    backdropOrbTertiary = Color(0xFF8C3E6B),   // warm plum accent
+    backdropOrbQuaternary = Color(0xFF0F6E8C), // deep glacial cyan
+    surfaceFill = Color.White.copy(alpha = 0.075f),
+    interactiveFill = Color.White.copy(alpha = 0.12f),
+    modalFill = Color(0xBA0F1422),
+    controlTrack = Color.White.copy(alpha = 0.065f),
     specularRimTop = Color.White.copy(alpha = 0.45f),
     specularRimMid = Color.White.copy(alpha = 0.15f),
     specularRimBottom = Color.White.copy(alpha = 0.05f),
@@ -309,7 +314,7 @@ val SlateInkDarkGlass = GlassPalette(
 )
 
 val SlateInkDarkBoardColors = SudokuBoardColors(
-    boardSurface = Color.White.copy(alpha = 0.06f),
+    boardSurface = Color.White.copy(alpha = 0.07f),
     gridHairline = Color.White.copy(alpha = 0.12f),
     subgridBorder = Color.White.copy(alpha = 0.36f),
     outerBorder = Color.White.copy(alpha = 0.34f),
@@ -328,7 +333,7 @@ val SlateInkDarkBoardColors = SudokuBoardColors(
     waveHighlightFill = Color(0x593B82F6)
 )
 
-// ---------------- 3. OLED NIGHT (True Black + Luminous Jewel Refraction) ----------------
+// ---------------- 3. OLED NIGHT (Pure Black + Slow-Drifting Deep Jewel Orbs) ----------------
 
 val OledNightScheme: ColorScheme = darkColorScheme(
     primary = Color(0xFFF4CF82),
@@ -355,15 +360,16 @@ val OledNightScheme: ColorScheme = darkColorScheme(
 val OledNightGlass = GlassPalette(
     isDark = true,
     backdropBase = Color(0xFF000000),
-    backdropOrbPrimary = Color(0xFF6E4B10),
-    backdropOrbSecondary = Color(0xFF0E5442),
-    backdropOrbTertiary = Color(0xFF172C66),
-    surfaceFill = Color.White.copy(alpha = 0.06f),
-    interactiveFill = Color.White.copy(alpha = 0.10f),
-    modalFill = Color(0xBA0E0F13),
-    controlTrack = Color.White.copy(alpha = 0.055f),
-    specularRimTop = Color.White.copy(alpha = 0.42f),
-    specularRimMid = Color.White.copy(alpha = 0.13f),
+    backdropOrbPrimary = Color(0xFF7A5212),    // warm amber gold
+    backdropOrbSecondary = Color(0xFF1B3475),  // midnight sapphire
+    backdropOrbTertiary = Color(0xFF4E1D5C),   // muted plum
+    backdropOrbQuaternary = Color(0xFF0E5442), // deep jade
+    surfaceFill = Color.White.copy(alpha = 0.07f),
+    interactiveFill = Color.White.copy(alpha = 0.11f),
+    modalFill = Color(0xBF0B0C10),
+    controlTrack = Color.White.copy(alpha = 0.06f),
+    specularRimTop = Color.White.copy(alpha = 0.45f),
+    specularRimMid = Color.White.copy(alpha = 0.14f),
     specularRimBottom = Color.White.copy(alpha = 0.05f),
     topSheen = Color.White.copy(alpha = 0.09f),
     divider = Color.White.copy(alpha = 0.10f),
@@ -372,7 +378,7 @@ val OledNightGlass = GlassPalette(
 )
 
 val OledNightBoardColors = SudokuBoardColors(
-    boardSurface = Color.White.copy(alpha = 0.055f),
+    boardSurface = Color.White.copy(alpha = 0.065f),
     gridHairline = Color.White.copy(alpha = 0.12f),
     subgridBorder = Color.White.copy(alpha = 0.34f),
     outerBorder = Color.White.copy(alpha = 0.30f),
@@ -393,7 +399,7 @@ val OledNightBoardColors = SudokuBoardColors(
 
 fun dynamicBoardColorsFromScheme(scheme: ColorScheme, isDark: Boolean): SudokuBoardColors {
     return SudokuBoardColors(
-        boardSurface = Color.White.copy(alpha = if (isDark) 0.06f else 0.64f),
+        boardSurface = Color.White.copy(alpha = if (isDark) 0.07f else 0.64f),
         gridHairline = (if (isDark) Color.White else Color.Black).copy(alpha = 0.12f),
         subgridBorder = (if (isDark) Color.White else Color.Black).copy(alpha = if (isDark) 0.36f else 0.44f),
         outerBorder = Color.White.copy(alpha = if (isDark) 0.32f else 0.72f),
@@ -417,14 +423,15 @@ fun dynamicGlassPaletteFromScheme(scheme: ColorScheme, isDark: Boolean): GlassPa
     return if (isDark) {
         GlassPalette(
             isDark = true,
-            backdropBase = Color(0xFF07090F),
+            backdropBase = Color(0xFF0B0D12),
             backdropOrbPrimary = scheme.primary,
             backdropOrbSecondary = scheme.tertiary,
             backdropOrbTertiary = scheme.secondary,
-            surfaceFill = Color.White.copy(alpha = 0.07f),
-            interactiveFill = Color.White.copy(alpha = 0.11f),
-            modalFill = scheme.surface.copy(alpha = 0.72f),
-            controlTrack = Color.White.copy(alpha = 0.06f),
+            backdropOrbQuaternary = scheme.primaryContainer,
+            surfaceFill = Color.White.copy(alpha = 0.075f),
+            interactiveFill = Color.White.copy(alpha = 0.12f),
+            modalFill = scheme.surface.copy(alpha = 0.74f),
+            controlTrack = Color.White.copy(alpha = 0.065f),
             specularRimTop = Color.White.copy(alpha = 0.45f),
             specularRimMid = Color.White.copy(alpha = 0.14f),
             specularRimBottom = Color.White.copy(alpha = 0.05f),
@@ -436,14 +443,15 @@ fun dynamicGlassPaletteFromScheme(scheme: ColorScheme, isDark: Boolean): GlassPa
     } else {
         GlassPalette(
             isDark = false,
-            backdropBase = scheme.background,
+            backdropBase = Color(0xFFF5F7FA),
             backdropOrbPrimary = scheme.primary.copy(alpha = 0.55f),
-            backdropOrbSecondary = scheme.tertiary.copy(alpha = 0.50f),
-            backdropOrbTertiary = scheme.secondary.copy(alpha = 0.42f),
+            backdropOrbSecondary = scheme.tertiary.copy(alpha = 0.52f),
+            backdropOrbTertiary = scheme.secondary.copy(alpha = 0.45f),
+            backdropOrbQuaternary = scheme.primaryContainer,
             surfaceFill = Color.White.copy(alpha = 0.58f),
             interactiveFill = Color.White.copy(alpha = 0.74f),
             modalFill = Color.White.copy(alpha = 0.80f),
-            controlTrack = Color.Black.copy(alpha = 0.08f),
+            controlTrack = Color.Black.copy(alpha = 0.075f),
             specularRimTop = Color.White.copy(alpha = 0.94f),
             specularRimMid = Color.White.copy(alpha = 0.42f),
             specularRimBottom = Color.White.copy(alpha = 0.14f),

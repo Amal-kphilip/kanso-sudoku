@@ -5,12 +5,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -25,7 +28,8 @@ import com.atelier.sudoku.ui.screens.HomeScreen
 import com.atelier.sudoku.ui.screens.SettingsContent
 import com.atelier.sudoku.ui.screens.SettingsScreen
 import com.atelier.sudoku.ui.screens.StatsScreen
-import com.atelier.sudoku.ui.theme.LocalGlassPalette
+import com.atelier.sudoku.ui.theme.DynamicAmbientOrbsBackground
+import com.atelier.sudoku.ui.theme.LocalRootBackdropProvided
 import com.atelier.sudoku.ui.viewmodel.GameViewModel
 import com.atelier.sudoku.ui.viewmodel.HomeViewModel
 import com.atelier.sudoku.ui.viewmodel.SettingsViewModel
@@ -54,17 +58,23 @@ fun SudokuNavHost(
         factory = SettingsViewModel.factory(container.preferencesRepository)
     )
     val sharedPrefs by settingsViewModel.preferences.collectAsStateWithLifecycle()
-    val glass = LocalGlassPalette.current
 
-    NavHost(
-        navController = navController,
-        startDestination = Routes.HOME,
-        modifier = modifier.background(glass.backdropBase),
-        enterTransition = { fadeIn(animationSpec = tween(200, delayMillis = 30, easing = FastOutSlowInEasing)) },
-        exitTransition = { fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) },
-        popEnterTransition = { fadeIn(animationSpec = tween(200, delayMillis = 30, easing = FastOutSlowInEasing)) },
-        popExitTransition = { fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) }
-    ) {
+    // Single continuous animated orb layer beneath all screens so orbs drift seamlessly across routes
+    Box(modifier = modifier.fillMaxSize()) {
+        DynamicAmbientOrbsBackground()
+
+        CompositionLocalProvider(LocalRootBackdropProvided provides true) {
+            NavHost(
+                navController = navController,
+                startDestination = Routes.HOME,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Transparent),
+                enterTransition = { fadeIn(animationSpec = tween(200, delayMillis = 30, easing = FastOutSlowInEasing)) },
+                exitTransition = { fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(200, delayMillis = 30, easing = FastOutSlowInEasing)) },
+                popExitTransition = { fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) }
+            ) {
         composable(Routes.HOME) {
             val homeViewModel: HomeViewModel = viewModel(
                 factory = HomeViewModel.factory(
@@ -181,8 +191,10 @@ fun SudokuNavHost(
                 onToggleHighlightPeerZones = settingsViewModel::setHighlightPeerZones,
                 onToggleHighlightMatchingDigits = settingsViewModel::setHighlightMatchingDigits,
                 onToggleHighlightConflicts = settingsViewModel::setHighlightConflicts,
-                onToggleDimCompletedDigits = settingsViewModel::setDimCompletedDigits
-            )
+                        onToggleDimCompletedDigits = settingsViewModel::setDimCompletedDigits
+                    )
+                }
+            }
         }
     }
 }

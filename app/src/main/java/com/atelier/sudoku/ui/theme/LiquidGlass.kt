@@ -4,9 +4,14 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,7 +20,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,11 +52,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -60,12 +66,24 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+private const val TWO_PI = (2.0 * PI).toFloat()
+
+/**
+ * Tracks whether a continuous root [DynamicAmbientOrbsBackground] is already mounted behind
+ * the NavHost so individual screens don't render duplicate orbs (while standalone Previews still do).
+ */
+val LocalRootBackdropProvided = staticCompositionLocalOf { false }
 
 /**
  * Shared spring physics presets for tactile Liquid Glass interactions.
@@ -93,15 +111,143 @@ object GlassMotion {
 }
 
 /**
- * Full-screen vibrant atmospheric backdrop with a SINGLE static Android 12+ native
- * [RenderEffect.createBlurEffect] hardware layer.
+ * GPU-accelerated dynamic moving ambient orb backdrop with ZERO per-frame Compose recompositions.
  *
- * Notice the strict Z-layer separation:
- * - [content] sits inside the base layer, which blurs cleanly via native [RenderEffect] ONLY
- *   when [overlayBlurActive] is true (and sets `renderEffect = null` at rest for zero GPU cost).
- * - [overlay] renders as a **direct sibling layer above** the blurred base layer inside the same
- *   root [Box], guaranteeing crisp, sharp, interactive dialogs/sheets that never disappear or get
- *   blurred along with the game board.
+ * Renders 4 large soft-edged radial gradient orbs (spanning ~280.dp to 390.dp) orbiting in
+ * asynchronous 19–28 second figure-eight and sine-wave paths with gentle breathing scale.
+ * All animation states are read strictly inside [Modifier.drawBehind] so Composition and Layout
+ * are skipped completely on every animation frame, locking gameplay at 60/120fps.
+ */
+@Composable
+fun DynamicAmbientOrbsBackground(
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalGlassPalette.current
+    val infiniteTransition = rememberInfiniteTransition(label = "ambient_orbs")
+
+    // Keep State<Float> references (no `by` delegate) so reads are deferred to drawBehind!
+    val orb1Phase = infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = TWO_PI,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 22_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orb1_phase"
+    )
+    val orb2Phase = infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = TWO_PI,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 26_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orb2_phase"
+    )
+    val orb3Phase = infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = TWO_PI,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 19_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orb3_phase"
+    )
+    val orb4Phase = infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = TWO_PI,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 28_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orb4_phase"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(glass.backdropBase)
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+
+                val t1 = orb1Phase.value
+                val t2 = orb2Phase.value
+                val t3 = orb3Phase.value
+                val t4 = orb4Phase.value
+
+                val alpha1 = if (glass.isDark) 0.56f else 0.72f
+                val alpha2 = if (glass.isDark) 0.50f else 0.66f
+                val alpha3 = if (glass.isDark) 0.46f else 0.62f
+                val alpha4 = if (glass.isDark) 0.42f else 0.56f
+
+                // Orb 1 (~370.dp diameter): figure-eight across upper-left to upper-center
+                val r1 = 185.dp.toPx() * (1f + 0.11f * cos(t1))
+                val c1 = Offset(
+                    x = w * (0.26f + 0.25f * sin(t1)),
+                    y = h * (0.18f + 0.13f * sin(2f * t1))
+                )
+                drawSoftOrb(glass.backdropOrbPrimary, c1, r1, alpha1)
+
+                // Orb 2 (~340.dp diameter): counter-drifting figure-eight behind right & board
+                val r2 = 170.dp.toPx() * (1f + 0.12f * sin(t2))
+                val c2 = Offset(
+                    x = w * (0.76f + 0.23f * cos(t2)),
+                    y = h * (0.44f + 0.17f * sin(2f * t2))
+                )
+                drawSoftOrb(glass.backdropOrbSecondary, c2, r2, alpha2)
+
+                // Orb 3 (~390.dp diameter): wide sine sweep behind bottom dock & 1–9 keypad
+                val r3 = 195.dp.toPx() * (1f + 0.10f * sin(t3 + 1.2f))
+                val c3 = Offset(
+                    x = w * (0.36f + 0.30f * cos(t3)),
+                    y = h * (0.80f + 0.11f * sin(t3))
+                )
+                drawSoftOrb(glass.backdropOrbTertiary, c3, r3, alpha3)
+
+                // Orb 4 (~280.dp diameter): slow accent figure-eight refracting behind center grid
+                val r4 = 140.dp.toPx() * (1f + 0.13f * cos(t4))
+                val c4 = Offset(
+                    x = w * (0.60f + 0.26f * sin(t4 + 0.8f)),
+                    y = h * (0.62f + 0.16f * cos(2f * t4))
+                )
+                drawSoftOrb(glass.backdropOrbQuaternary, c4, r4, alpha4)
+            }
+    )
+}
+
+/**
+ * Draws a smooth 5-stop Gaussian-like radial glow directly on the GPU without needing an
+ * expensive per-frame full-screen RenderEffect blur pass.
+ */
+private fun DrawScope.drawSoftOrb(
+    color: Color,
+    center: Offset,
+    radiusPx: Float,
+    peakAlpha: Float
+) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            0.00f to color.copy(alpha = peakAlpha),
+            0.30f to color.copy(alpha = peakAlpha * 0.68f),
+            0.58f to color.copy(alpha = peakAlpha * 0.28f),
+            0.82f to color.copy(alpha = peakAlpha * 0.07f),
+            1.00f to Color.Transparent,
+            center = center,
+            radius = radiusPx
+        ),
+        radius = radiusPx,
+        center = center
+    )
+}
+
+/**
+ * Screen container enforcing strict Z-layer separation between the background game/screen content
+ * and floating sibling overlays:
+ * - [content] sits in Layer 1 and applies Android 12+ native [RenderEffect.createBlurEffect]
+ *   ONLY when [overlayBlurActive] is true (`renderEffect = null` at rest for 0 GPU cost).
+ * - [overlay] sits in Layer 2 as a direct sibling inside the root [Box] above the blurred layer,
+ *   keeping Game Over, Paused, and Sheet glass modals razor-sharp and fully interactive.
  */
 @Composable
 fun LiquidGlassBackdrop(
@@ -111,18 +257,8 @@ fun LiquidGlassBackdrop(
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
-    val glass = LocalGlassPalette.current
+    val hasRootBackdrop = LocalRootBackdropProvided.current
     val density = LocalDensity.current
-
-    // Single static hardware-cached backdrop blur for rich, luminous ambient color refraction
-    val ambientBlurPx = with(density) { 54.dp.toPx() }
-    val ambientRenderEffect = remember(ambientBlurPx) {
-        RenderEffect.createBlurEffect(
-            ambientBlurPx,
-            ambientBlurPx,
-            Shader.TileMode.CLAMP
-        ).asComposeRenderEffect()
-    }
 
     val animatedOverlayBlur by animateDpAsState(
         targetValue = if (overlayBlurActive) overlayBlurRadius else 0.dp,
@@ -131,12 +267,12 @@ fun LiquidGlassBackdrop(
     )
     val overlayBlurPx = with(density) { animatedOverlayBlur.toPx() }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(glass.backdropBase)
-    ) {
-        // Layer 1: Vibrant atmospheric gradient mesh + base screen content
+    Box(modifier = modifier.fillMaxSize()) {
+        if (!hasRootBackdrop) {
+            DynamicAmbientOrbsBackground()
+        }
+
+        // Layer 1: Base screen / game container (blurred ONLY when overlayBlurActive is true)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -150,66 +286,11 @@ fun LiquidGlassBackdrop(
                     } else {
                         null
                     }
-                }
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        renderEffect = ambientRenderEffect
-                    }
-            ) {
-                val w = size.width
-                val h = size.height
-                val pAlpha = if (glass.isDark) 0.62f else 0.78f
-                val sAlpha = if (glass.isDark) 0.54f else 0.72f
-                val tAlpha = if (glass.isDark) 0.48f else 0.66f
+                },
+            content = content
+        )
 
-                // Upper-left luminous anchor orb
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            glass.backdropOrbPrimary.copy(alpha = pAlpha),
-                            Color.Transparent
-                        ),
-                        center = Offset(w * 0.14f, h * 0.12f),
-                        radius = w * 0.85f
-                    ),
-                    radius = w * 0.85f,
-                    center = Offset(w * 0.14f, h * 0.12f)
-                )
-                // Mid-right vibrant counter-orb (sits behind board & right cards)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            glass.backdropOrbSecondary.copy(alpha = sAlpha),
-                            Color.Transparent
-                        ),
-                        center = Offset(w * 0.90f, h * 0.42f),
-                        radius = w * 0.82f
-                    ),
-                    radius = w * 0.82f,
-                    center = Offset(w * 0.90f, h * 0.42f)
-                )
-                // Lower-left luminous pool (sits behind keypad & bottom CTA)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            glass.backdropOrbTertiary.copy(alpha = tAlpha),
-                            Color.Transparent
-                        ),
-                        center = Offset(w * 0.22f, h * 0.88f),
-                        radius = w * 0.84f
-                    ),
-                    radius = w * 0.84f,
-                    center = Offset(w * 0.22f, h * 0.88f)
-                )
-            }
-
-            content()
-        }
-
-        // Layer 2: Crisp sibling overlay layer (NEVER blurred)
+        // Layer 2: Crisp, unblurred sibling overlay layer
         overlay()
     }
 }
@@ -242,10 +323,11 @@ fun Modifier.nativeBackdropBlur(
 
 /**
  * Crisp Liquid Glass surface modifier:
- * - True ultra-low-opacity translucent fill (no heavy opaque grey slabs or dark drop-gradients).
- * - Subtle top-edge catch-light sheen (top ~20% only).
- * - Razor-sharp 1dp vertical specular rim border: bright crisp white at the top edge catching
- *   overhead light, fading to near-transparent at the bottom edge.
+ * - True ultra-translucent surface tint (0.075–0.12 Dark / 0.58–0.74 Light) so moving ambient
+ *   orbs subtly shine and shift through every card, pill, and key.
+ * - Whisper-thin top-lip catch-light sheen (no dark bottom gradients).
+ * - Razor-sharp 1dp vertical specular rim light: bright white top edge (0.45 Dark / 0.92+ Light)
+ *   fading smoothly to near-transparent (0.05 Dark / 0.14 Light) at the bottom.
  */
 fun Modifier.liquidGlassSurface(
     glass: GlassPalette,
@@ -273,7 +355,6 @@ fun Modifier.liquidGlassSurface(
         .background(color = fillColor, shape = shape)
         .drawWithContent {
             drawContent()
-            // Subtle overhead specular highlight across top lip only (no dark bottom gradient)
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -324,8 +405,8 @@ fun GlassCard(
 }
 
 /**
- * Centered sibling-layer Liquid Glass Dialog (used for Pause, Game Over, Victory) that floats
- * sharply above the RenderEffect-blurred game layer with spring entrance & exit.
+ * Centered sibling-layer Liquid Glass Dialog (Pause, Game Over, Victory) floating sharply above
+ * the RenderEffect-blurred game layer with spring entrance & exit.
  */
 @Composable
 fun GlassDialogOverlay(
@@ -370,7 +451,7 @@ fun GlassDialogOverlay(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {} // Consume taps inside dialog card
+                        onClick = {}
                     )
                     .liquidGlassSurface(
                         glass = glass,
@@ -390,8 +471,8 @@ fun GlassDialogOverlay(
 }
 
 /**
- * Bottom-docked sibling-layer Liquid Glass Sheet (used for Inline Settings and Daily Calendar)
- * floating crisply above the RenderEffect-blurred screen with spring slide-in/out.
+ * Bottom-docked sibling-layer Liquid Glass Sheet (Inline Settings, Daily Calendar) floating
+ * crisply above the RenderEffect-blurred screen with spring slide-in/out.
  */
 @Composable
 fun GlassBottomSheetOverlay(
@@ -437,7 +518,7 @@ fun GlassBottomSheetOverlay(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {} // Consume taps inside sheet
+                        onClick = {}
                     )
                     .liquidGlassSurface(
                         glass = glass,
