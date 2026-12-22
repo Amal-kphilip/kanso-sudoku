@@ -52,6 +52,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -68,18 +70,25 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -145,23 +154,19 @@ half4 main(float2 fragCoord) {
 
     float3 col;
     if (uIsDark > 0.5) {
-        col = mix(uBase.rgb, waxColor, outerWash * 0.52);
-        col = mix(col, waxColor * 1.12, liquidBody * 0.60);
-        col += waxColor * innerCore * 0.22;
+        col = mix(uBase.rgb, waxColor, outerWash * 0.54);
+        col = mix(col, waxColor * 1.15, liquidBody * 0.62);
+        col += waxColor * innerCore * 0.24;
     } else {
-        col = mix(uBase.rgb, waxColor, outerWash * 0.48);
-        col = mix(col, waxColor, liquidBody * 0.52);
-        col = mix(col, float3(1.0, 1.0, 1.0), innerCore * 0.16);
+        col = mix(uBase.rgb, waxColor, outerWash * 0.50);
+        col = mix(col, waxColor, liquidBody * 0.54);
+        col = mix(col, float3(1.0, 1.0, 1.0), innerCore * 0.18);
     }
 
     return half4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
 
-/**
- * Tracks whether a continuous root [DynamicAmbientOrbsBackground] is already mounted behind
- * the NavHost so individual screens don't render duplicate backgrounds (while Previews still do).
- */
 val LocalRootBackdropProvided = staticCompositionLocalOf { false }
 
 /**
@@ -190,65 +195,142 @@ object GlassMotion {
 }
 
 /**
- * Fluid, GPU-accelerated "Lava Lamp" background with ZERO per-frame Compose recompositions:
- * - Android 13+ (API 33+): True AGSL [RuntimeShader] metaball field with 5 luminous morphing,
- *   rising, sinking, and merging wax blobs (16–30s asynchronous cycles) via [ShaderBrush].
- * - Android 12 (API 31–32) or shader fallback: High-FPS [Modifier.drawBehind] rendering 5 large
- *   (260dp–400dp) stretched buoyant wax blobs with vibrant 0.55–0.65 core luminance.
+ * Root optical Liquid Glass host mounted once behind [SudokuNavHost].
+ *
+ * Captures the live animated Lava Lamp + crisp architectural grid/dot/light-streak backdrop into
+ * a shared [GraphicsLayer] every frame (`enableDynamicBackground` behavior, zero recompositions)
+ * and provides [LocalLiquidBackdropState] so every glass card, pill, board, and key physically
+ * bends, compresses, and disperses the live shapes moving underneath it.
  */
 @Composable
-fun DynamicAmbientOrbsBackground(
-    modifier: Modifier = Modifier
+fun LiquidGlassRootHost(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
 ) {
-    val glass = LocalGlassPalette.current
-    val infiniteTransition = rememberInfiniteTransition(label = "lava_lamp")
+    val backdropGraphicsLayer = rememberGraphicsLayer()
+    val infiniteTransition = rememberInfiniteTransition(label = "lava_lamp_root")
 
-    // Asynchronous 16–30s continuous cycles (no `by` delegate -> deferred strictly to drawBehind)
     val p0State = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = TWO_PI,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+        animationSpec = infiniteRepeatable(tween(18_000, easing = LinearEasing), RepeatMode.Restart),
         label = "lava_p0"
     )
     val p1State = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = TWO_PI,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 23_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+        animationSpec = infiniteRepeatable(tween(23_000, easing = LinearEasing), RepeatMode.Restart),
         label = "lava_p1"
     )
     val p2State = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = TWO_PI,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 27_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+        animationSpec = infiniteRepeatable(tween(27_000, easing = LinearEasing), RepeatMode.Restart),
         label = "lava_p2"
     )
     val p3State = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = TWO_PI,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+        animationSpec = infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Restart),
         label = "lava_p3"
     )
     val p4State = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = TWO_PI,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 30_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+        animationSpec = infiniteRepeatable(tween(30_000, easing = LinearEasing), RepeatMode.Restart),
         label = "lava_p4"
     )
+
+    val (lightDirX, lightDirY) = rememberGlassLightDirection()
+
+    val backdropState = remember(backdropGraphicsLayer, p0State, lightDirX, lightDirY) {
+        LiquidBackdropState(
+            graphicsLayer = backdropGraphicsLayer,
+            frameTick = p0State,
+            lightDirX = lightDirX,
+            lightDirY = lightDirY
+        )
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // Captured backdrop source: vibrant Lava Lamp + crisp architectural refraction lattice
+        DynamicLavaLampPatternCanvas(
+            p0State = p0State,
+            p1State = p1State,
+            p2State = p2State,
+            p3State = p3State,
+            p4State = p4State,
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    backdropState.rootOffsetInWindow = coords.positionInWindow()
+                }
+                .drawWithContent {
+                    val intW = size.width.roundToInt().coerceAtLeast(1)
+                    val intH = size.height.roundToInt().coerceAtLeast(1)
+                    backdropState.graphicsLayer.record(
+                        density = this,
+                        layoutDirection = layoutDirection,
+                        size = IntSize(intW, intH)
+                    ) {
+                        this@drawWithContent.drawContent()
+                    }
+                    if (!backdropState.hasRecordedContent) {
+                        backdropState.hasRecordedContent = true
+                    }
+                    drawLayer(backdropState.graphicsLayer)
+                }
+        )
+
+        CompositionLocalProvider(
+            LocalRootBackdropProvided provides true,
+            LocalLiquidBackdropState provides backdropState
+        ) {
+            content()
+        }
+    }
+}
+
+/**
+ * Standalone animated Lava Lamp + architectural pattern backdrop (used by Compose Previews when
+ * not wrapped in [LiquidGlassRootHost]).
+ */
+@Composable
+fun DynamicAmbientOrbsBackground(
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "lava_lamp_preview")
+    val p0 = infiniteTransition.animateFloat(0f, TWO_PI, infiniteRepeatable(tween(18_000, easing = LinearEasing)), label = "p0")
+    val p1 = infiniteTransition.animateFloat(0f, TWO_PI, infiniteRepeatable(tween(23_000, easing = LinearEasing)), label = "p1")
+    val p2 = infiniteTransition.animateFloat(0f, TWO_PI, infiniteRepeatable(tween(27_000, easing = LinearEasing)), label = "p2")
+    val p3 = infiniteTransition.animateFloat(0f, TWO_PI, infiniteRepeatable(tween(16_000, easing = LinearEasing)), label = "p3")
+    val p4 = infiniteTransition.animateFloat(0f, TWO_PI, infiniteRepeatable(tween(30_000, easing = LinearEasing)), label = "p4")
+
+    DynamicLavaLampPatternCanvas(
+        p0State = p0,
+        p1State = p1,
+        p2State = p2,
+        p3State = p3,
+        p4State = p4,
+        modifier = modifier
+    )
+}
+
+/**
+ * Renders the vibrant 5-blob Lava Lamp PLUS crisp architectural grid lines, coordinate dots,
+ * and luminous drifting light streaks so optical SDF refraction and RGB dispersion are
+ * unmistakably visible bending along every rounded glass edge.
+ */
+@Composable
+private fun DynamicLavaLampPatternCanvas(
+    p0State: State<Float>,
+    p1State: State<Float>,
+    p2State: State<Float>,
+    p3State: State<Float>,
+    p4State: State<Float>,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalGlassPalette.current
 
     val runtimeShader = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -257,21 +339,33 @@ fun DynamicAmbientOrbsBackground(
             null
         }
     }
+    val shaderBrush = remember(runtimeShader) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runtimeShader != null) {
+            ShaderBrush(runtimeShader)
+        } else null
+    }
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runtimeShader != null) {
-        val shaderBrush = remember(runtimeShader) { ShaderBrush(runtimeShader) }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(glass.backdropBase)
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                val t0 = p0State.value
+                val t1 = p1State.value
+                val t2 = p2State.value
+                val t3 = p3State.value
+                val t4 = p4State.value
 
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(glass.backdropBase)
-                .drawBehind {
-                    runtimeShader.setFloatUniform("uResolution", size.width, size.height)
-                    runtimeShader.setFloatUniform("uP0", p0State.value)
-                    runtimeShader.setFloatUniform("uP1", p1State.value)
-                    runtimeShader.setFloatUniform("uP2", p2State.value)
-                    runtimeShader.setFloatUniform("uP3", p3State.value)
-                    runtimeShader.setFloatUniform("uP4", p4State.value)
+                // 1. Vibrant morphing Lava Lamp metaball layer
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runtimeShader != null && shaderBrush != null) {
+                    runtimeShader.setFloatUniform("uResolution", w, h)
+                    runtimeShader.setFloatUniform("uP0", t0)
+                    runtimeShader.setFloatUniform("uP1", t1)
+                    runtimeShader.setFloatUniform("uP2", t2)
+                    runtimeShader.setFloatUniform("uP3", t3)
+                    runtimeShader.setFloatUniform("uP4", t4)
                     runtimeShader.setFloatUniform("uIsDark", if (glass.isDark) 1f else 0f)
                     runtimeShader.setColorUniform4("uBase", glass.backdropBase)
                     runtimeShader.setColorUniform4("uC0", glass.lavaBlob0)
@@ -280,64 +374,94 @@ fun DynamicAmbientOrbsBackground(
                     runtimeShader.setColorUniform4("uC3", glass.lavaBlob3)
                     runtimeShader.setColorUniform4("uC4", glass.lavaBlob4)
                     drawRect(brush = shaderBrush)
-                }
-        )
-    } else {
-        // Android 12 (API 31–32) graceful fallback: 5 large vibrant stretched wax blobs (280–400dp)
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(glass.backdropBase)
-                .drawBehind {
-                    val w = size.width
-                    val h = size.height
-                    val t0 = p0State.value
-                    val t1 = p1State.value
-                    val t2 = p2State.value
-                    val t3 = p3State.value
-                    val t4 = p4State.value
-
+                } else {
                     val alphaPrimary = if (glass.isDark) 0.64f else 0.60f
                     val alphaSecondary = if (glass.isDark) 0.56f else 0.52f
-
-                    drawBuoyantWaxBlob(
-                        color = glass.lavaBlob0,
-                        center = Offset(w * (0.28f + 0.22f * sin(t0 + 0.4f)), h * (0.50f + 0.34f * sin(t0))),
-                        radiusPx = 190.dp.toPx() * (1f + 0.08f * sin(t0)),
-                        stretchY = 1.15f + 0.16f * abs(cos(t0)),
-                        peakAlpha = alphaPrimary
-                    )
-                    drawBuoyantWaxBlob(
-                        color = glass.lavaBlob1,
-                        center = Offset(w * (0.74f + 0.20f * cos(t1)), h * (0.50f - 0.36f * sin(t1 + 0.9f))),
-                        radiusPx = 175.dp.toPx() * (1f + 0.09f * cos(t1)),
-                        stretchY = 1.18f + 0.15f * abs(cos(t1)),
-                        peakAlpha = alphaPrimary
-                    )
-                    drawBuoyantWaxBlob(
-                        color = glass.lavaBlob2,
-                        center = Offset(w * (0.52f + 0.28f * sin(t2 + 2.1f)), h * (0.50f + 0.38f * cos(t2))),
-                        radiusPx = 200.dp.toPx() * (1f + 0.07f * sin(t2 + 1f)),
-                        stretchY = 1.14f + 0.18f * abs(cos(t2)),
-                        peakAlpha = alphaSecondary
-                    )
-                    drawBuoyantWaxBlob(
-                        color = glass.lavaBlob3,
-                        center = Offset(w * (0.22f + 0.24f * cos(t3 + 1.4f)), h * (0.50f - 0.30f * cos(t3 + 0.5f))),
-                        radiusPx = 150.dp.toPx() * (1f + 0.10f * sin(t3)),
-                        stretchY = 1.12f + 0.14f * abs(cos(t3)),
-                        peakAlpha = alphaSecondary
-                    )
-                    drawBuoyantWaxBlob(
-                        color = glass.lavaBlob4,
-                        center = Offset(w * (0.72f + 0.22f * sin(t4 + 3.4f)), h * (0.50f + 0.32f * sin(t4 + 2.2f))),
-                        radiusPx = 165.dp.toPx() * (1f + 0.08f * cos(t4 + 0.6f)),
-                        stretchY = 1.16f + 0.15f * abs(cos(t4)),
-                        peakAlpha = alphaSecondary
-                    )
+                    drawBuoyantWaxBlob(glass.lavaBlob0, Offset(w * (0.28f + 0.22f * sin(t0 + 0.4f)), h * (0.50f + 0.34f * sin(t0))), 190.dp.toPx() * (1f + 0.08f * sin(t0)), 1.15f + 0.16f * abs(cos(t0)), alphaPrimary)
+                    drawBuoyantWaxBlob(glass.lavaBlob1, Offset(w * (0.74f + 0.20f * cos(t1)), h * (0.50f - 0.36f * sin(t1 + 0.9f))), 175.dp.toPx() * (1f + 0.09f * cos(t1)), 1.18f + 0.15f * abs(cos(t1)), alphaPrimary)
+                    drawBuoyantWaxBlob(glass.lavaBlob2, Offset(w * (0.52f + 0.28f * sin(t2 + 2.1f)), h * (0.50f + 0.38f * cos(t2))), 200.dp.toPx() * (1f + 0.07f * sin(t2 + 1f)), 1.14f + 0.18f * abs(cos(t2)), alphaSecondary)
+                    drawBuoyantWaxBlob(glass.lavaBlob3, Offset(w * (0.22f + 0.24f * cos(t3 + 1.4f)), h * (0.50f - 0.30f * cos(t3 + 0.5f))), 150.dp.toPx() * (1f + 0.10f * sin(t3)), 1.12f + 0.14f * abs(cos(t3)), alphaSecondary)
+                    drawBuoyantWaxBlob(glass.lavaBlob4, Offset(w * (0.72f + 0.22f * sin(t4 + 3.4f)), h * (0.50f + 0.32f * sin(t4 + 2.2f))), 165.dp.toPx() * (1f + 0.08f * cos(t4 + 0.6f)), 1.16f + 0.15f * abs(cos(t4)), alphaSecondary)
                 }
-        )
+
+                // 2. Crisp architectural dot/grid lattice + high-contrast drifting light streaks
+                // Gives the optical SDF glass rims real sharp edges to bend & disperse!
+                drawArchitecturalRefractionLayer(glass = glass, t0 = t0, t1 = t1, t2 = t2)
+            }
+    )
+}
+
+private fun DrawScope.drawArchitecturalRefractionLayer(
+    glass: GlassPalette,
+    t0: Float,
+    t1: Float,
+    t2: Float
+) {
+    val w = size.width
+    val h = size.height
+    val gridStep = 34.dp.toPx()
+    val lineColor = if (glass.isDark) Color.White.copy(alpha = 0.065f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+    val dotColor = if (glass.isDark) Color.White.copy(alpha = 0.20f) else Color(0xFF0F172A).copy(alpha = 0.15f)
+    val hairlinePx = 0.8.dp.toPx()
+    val dotRadius = 1.35.dp.toPx()
+
+    // Subtle slow drift so straight lines visibly glide and curve across glass bevels
+    val driftX = (sin(t2) * gridStep * 0.35f)
+    val driftY = (cos(t1) * gridStep * 0.35f)
+    val startX = ((driftX % gridStep) + gridStep) % gridStep
+    val startY = ((driftY % gridStep) + gridStep) % gridStep
+
+    var x = startX
+    while (x < w) {
+        drawLine(lineColor, Offset(x, 0f), Offset(x, h), strokeWidth = hairlinePx)
+        x += gridStep
     }
+    var y = startY
+    while (y < h) {
+        drawLine(lineColor, Offset(0f, y), Offset(w, y), strokeWidth = hairlinePx)
+        y += gridStep
+    }
+
+    // Crisp intersection dots
+    y = startY
+    while (y < h) {
+        x = startX
+        while (x < w) {
+            drawCircle(dotColor, radius = dotRadius, center = Offset(x, y))
+            x += gridStep
+        }
+        y += gridStep
+    }
+
+    // 2 crisp high-contrast diagonal light ribbons gliding slowly behind glass surfaces
+    val streakColor1 = if (glass.isDark) Color.White.copy(alpha = 0.14f) else glass.lavaBlob0.copy(alpha = 0.26f)
+    val streakColor2 = if (glass.isDark) glass.lavaBlob4.copy(alpha = 0.20f) else glass.lavaBlob1.copy(alpha = 0.24f)
+
+    val yShift1 = h * (0.28f + 0.20f * sin(t0))
+    drawLine(
+        brush = Brush.linearGradient(
+            colors = listOf(Color.Transparent, streakColor1, Color.Transparent),
+            start = Offset(0f, yShift1 - 90.dp.toPx()),
+            end = Offset(w, yShift1 + 90.dp.toPx())
+        ),
+        start = Offset(-30.dp.toPx(), yShift1 - 90.dp.toPx()),
+        end = Offset(w + 30.dp.toPx(), yShift1 + 90.dp.toPx()),
+        strokeWidth = 2.4.dp.toPx(),
+        cap = StrokeCap.Round
+    )
+
+    val yShift2 = h * (0.72f + 0.16f * cos(t1 + 1.1f))
+    drawLine(
+        brush = Brush.linearGradient(
+            colors = listOf(Color.Transparent, streakColor2, Color.Transparent),
+            start = Offset(0f, yShift2 + 80.dp.toPx()),
+            end = Offset(w, yShift2 - 80.dp.toPx())
+        ),
+        start = Offset(-30.dp.toPx(), yShift2 + 80.dp.toPx()),
+        end = Offset(w + 30.dp.toPx(), yShift2 - 80.dp.toPx()),
+        strokeWidth = 2.0.dp.toPx(),
+        cap = StrokeCap.Round
+    )
 }
 
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -451,55 +575,33 @@ fun Modifier.nativeBackdropBlur(
 }
 
 /**
- * Crisp Liquid Glass surface modifier:
- * - True ultra-translucent surface tint (0.075–0.12 Dark / 0.58–0.74 Light) so moving ambient
- *   orbs subtly shine and shift through every card, pill, and key.
- * - Whisper-thin top-lip catch-light sheen (no dark bottom gradients).
- * - Razor-sharp 1dp vertical specular rim light: bright white top edge (0.45 Dark / 0.92+ Light)
- *   fading smoothly to near-transparent (0.05 Dark / 0.14 Light) at the bottom.
+ * Unified optical Liquid Glass surface modifier delegating directly to [opticalLiquidGlass]
+ * (real-time AGSL SDF refraction + 0.10f RGB dispersion + two-lobe specular rims on API 33+,
+ * RenderEffect blur + specular rim fallback on API 31–32).
  */
 fun Modifier.liquidGlassSurface(
-    glass: GlassPalette,
+    @Suppress("UNUSED_PARAMETER") glass: GlassPalette,
     shape: Shape = RoundedCornerShape(24.dp),
     elevated: Boolean = false,
     modal: Boolean = false,
     tint: Color? = null,
-    rimWidth: Dp = 1.dp
-): Modifier {
-    val fillColor = when {
-        tint != null -> tint.copy(alpha = if (glass.isDark) 0.22f else 0.16f)
-        modal -> glass.modalFill
-        elevated -> glass.interactiveFill
-        else -> glass.surfaceFill
+    @Suppress("UNUSED_PARAMETER") rimWidth: Dp = 1.dp,
+    cornerRadius: Dp = 24.dp,
+    variant: GlassMaterialVariant = when {
+        modal -> GlassMaterialVariant.MODAL
+        elevated -> GlassMaterialVariant.CLEAR
+        else -> GlassMaterialVariant.REGULAR
     }
-
-    val specularRimBrush = Brush.verticalGradient(
-        0.0f to glass.specularRimTop,
-        0.38f to glass.specularRimMid,
-        1.0f to glass.specularRimBottom
-    )
-
-    return this
-        .clip(shape)
-        .background(color = fillColor, shape = shape)
-        .drawWithContent {
-            drawContent()
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        glass.topSheen.copy(alpha = if (elevated || modal) glass.topSheen.alpha else glass.topSheen.alpha * 0.7f),
-                        Color.Transparent
-                    ),
-                    startY = 0f,
-                    endY = size.height * 0.22f
-                )
-            )
-        }
-        .border(width = rimWidth, brush = specularRimBrush, shape = shape)
-}
+): Modifier = this.opticalLiquidGlass(
+    cornerRadius = cornerRadius,
+    variant = variant,
+    tintOverride = tint,
+    shapeOverride = if (shape == CircleShape) CircleShape else null
+)
 
 /**
- * Crisp translucent Liquid Glass card.
+ * Optical Liquid Glass card supporting [GlassMaterialVariant.REGULAR] (default readability glass)
+ * and [GlassMaterialVariant.CLEAR] (high-transparency lens refraction).
  */
 @Composable
 fun GlassCard(
@@ -507,21 +609,20 @@ fun GlassCard(
     cornerRadius: Dp = 24.dp,
     elevated: Boolean = false,
     modal: Boolean = false,
+    variant: GlassMaterialVariant = when {
+        modal -> GlassMaterialVariant.MODAL
+        elevated -> GlassMaterialVariant.CLEAR
+        else -> GlassMaterialVariant.REGULAR
+    },
     tint: Color? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
-    val glass = LocalGlassPalette.current
-    val shape = RoundedCornerShape(cornerRadius)
-
     Box(
-        modifier = modifier.liquidGlassSurface(
-            glass = glass,
-            shape = shape,
-            elevated = elevated,
-            modal = modal,
-            tint = tint,
-            rimWidth = 1.dp
+        modifier = modifier.opticalLiquidGlass(
+            cornerRadius = cornerRadius,
+            variant = variant,
+            tintOverride = tint
         )
     ) {
         Box(
@@ -582,11 +683,9 @@ fun GlassDialogOverlay(
                         indication = null,
                         onClick = {}
                     )
-                    .liquidGlassSurface(
-                        glass = glass,
-                        shape = RoundedCornerShape(30.dp),
-                        modal = true,
-                        rimWidth = 1.dp
+                    .opticalLiquidGlass(
+                        cornerRadius = 30.dp,
+                        variant = GlassMaterialVariant.MODAL
                     )
                     .padding(24.dp)
             ) {
@@ -649,11 +748,9 @@ fun GlassBottomSheetOverlay(
                         indication = null,
                         onClick = {}
                     )
-                    .liquidGlassSurface(
-                        glass = glass,
-                        shape = RoundedCornerShape(30.dp),
-                        modal = true,
-                        rimWidth = 1.dp
+                    .opticalLiquidGlass(
+                        cornerRadius = 30.dp,
+                        variant = GlassMaterialVariant.MODAL
                     )
             ) {
                 Column(
@@ -681,7 +778,7 @@ fun GlassBottomSheetOverlay(
 }
 
 /**
- * Circular Liquid Glass icon button with fluid spring press physics and crisp 1dp specular rim.
+ * Circular Clear Liquid Glass icon button with real-time optical lens refraction & spring press.
  */
 @Composable
 fun GlassIconButton(
@@ -694,7 +791,6 @@ fun GlassIconButton(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     enabled: Boolean = true
 ) {
-    val glass = LocalGlassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -711,11 +807,10 @@ fun GlassIconButton(
                 scaleY = pressScale
             }
             .alpha(if (enabled) 1f else 0.36f)
-            .liquidGlassSurface(
-                glass = glass,
-                shape = CircleShape,
-                elevated = true,
-                rimWidth = 1.dp
+            .opticalLiquidGlass(
+                cornerRadius = size / 2,
+                variant = GlassMaterialVariant.CLEAR,
+                shapeOverride = CircleShape
             )
             .clickable(
                 enabled = enabled,
@@ -834,7 +929,7 @@ fun GlassPrimaryButton(
 }
 
 /**
- * Secondary translucent glass pill button.
+ * Secondary Clear Liquid Glass pill button.
  */
 @Composable
 fun GlassSecondaryButton(
@@ -844,7 +939,6 @@ fun GlassSecondaryButton(
     height: Dp = 50.dp,
     enabled: Boolean = true
 ) {
-    val glass = LocalGlassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -852,7 +946,6 @@ fun GlassSecondaryButton(
         animationSpec = GlassMotion.pressSpring(),
         label = "glass_secondary_press"
     )
-    val shape = RoundedCornerShape(999.dp)
 
     Box(
         modifier = modifier
@@ -862,11 +955,10 @@ fun GlassSecondaryButton(
                 scaleY = pressScale
             }
             .alpha(if (enabled) 1f else 0.45f)
-            .liquidGlassSurface(
-                glass = glass,
-                shape = shape,
-                elevated = true,
-                rimWidth = 1.dp
+            .opticalLiquidGlass(
+                cornerRadius = height / 2,
+                variant = GlassMaterialVariant.CLEAR,
+                shapeOverride = CircleShape
             )
             .clickable(
                 enabled = enabled,
@@ -887,7 +979,7 @@ fun GlassSecondaryButton(
 }
 
 /**
- * iOS-inspired Liquid Glass segmented control with a fluid spring-gliding glass thumb pill.
+ * iOS-inspired Liquid Glass segmented control with a fluid spring-gliding Clear glass thumb pill.
  */
 @Composable
 fun <T> GlassSegmentedControl(
@@ -930,11 +1022,10 @@ fun <T> GlassSegmentedControl(
                 .offset(x = thumbOffset)
                 .width(segmentWidth)
                 .fillMaxHeight()
-                .liquidGlassSurface(
-                    glass = glass,
-                    shape = thumbShape,
-                    elevated = true,
-                    rimWidth = 1.dp
+                .opticalLiquidGlass(
+                    cornerRadius = 18.dp,
+                    variant = GlassMaterialVariant.CLEAR,
+                    shapeOverride = CircleShape
                 )
         )
 

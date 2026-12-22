@@ -58,11 +58,12 @@ import com.atelier.sudoku.domain.engine.SudokuHint
 import com.atelier.sudoku.domain.model.Cell
 import com.atelier.sudoku.domain.model.CellPosition
 import com.atelier.sudoku.domain.model.SudokuBoard
+import com.atelier.sudoku.ui.theme.GlassMaterialVariant
 import com.atelier.sudoku.ui.theme.GlassMotion
 import com.atelier.sudoku.ui.theme.KansoFontFamily
 import com.atelier.sudoku.ui.theme.LocalGlassPalette
 import com.atelier.sudoku.ui.theme.LocalSudokuBoardColors
-import com.atelier.sudoku.ui.theme.liquidGlassSurface
+import com.atelier.sudoku.ui.theme.opticalLiquidGlass
 import com.atelier.sudoku.ui.viewmodel.CellAnimationSignal
 import com.atelier.sudoku.ui.viewmodel.CompletionWaveSignal
 import kotlinx.coroutines.launch
@@ -164,11 +165,9 @@ fun SudokuBoardView(
     BoxWithConstraints(
         modifier = modifier
             .aspectRatio(1f)
-            .liquidGlassSurface(
-                glass = glass,
-                shape = boardShape,
-                elevated = false,
-                rimWidth = 1.dp
+            .opticalLiquidGlass(
+                cornerRadius = 24.dp,
+                variant = GlassMaterialVariant.REGULAR
             ),
         contentAlignment = Alignment.Center
     ) {

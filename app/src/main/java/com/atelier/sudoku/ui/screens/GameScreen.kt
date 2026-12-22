@@ -92,6 +92,7 @@ import com.atelier.sudoku.ui.theme.GlassBottomSheetOverlay
 import com.atelier.sudoku.ui.theme.GlassCard
 import com.atelier.sudoku.ui.theme.GlassDialogOverlay
 import com.atelier.sudoku.ui.theme.GlassIconButton
+import com.atelier.sudoku.ui.theme.GlassMaterialVariant
 import com.atelier.sudoku.ui.theme.GlassMotion
 import com.atelier.sudoku.ui.theme.GlassPrimaryButton
 import com.atelier.sudoku.ui.theme.GlassSecondaryButton
@@ -99,7 +100,7 @@ import com.atelier.sudoku.ui.theme.KansoFontFamily
 import com.atelier.sudoku.ui.theme.KansoSudokuTheme
 import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
 import com.atelier.sudoku.ui.theme.LocalGlassPalette
-import com.atelier.sudoku.ui.theme.liquidGlassSurface
+import com.atelier.sudoku.ui.theme.opticalLiquidGlass
 import com.atelier.sudoku.ui.util.formatDurationSeconds
 import com.atelier.sudoku.ui.viewmodel.AutoFillSpeed
 import com.atelier.sudoku.ui.viewmodel.AutoFillUiState
@@ -439,7 +440,7 @@ private fun AutoFillExplanationGlassPill(
 
     GlassCard(
         cornerRadius = 22.dp,
-        elevated = true,
+        variant = GlassMaterialVariant.CLEAR,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -654,16 +655,15 @@ private fun GameFloatingTopBar(
             iconSize = 20.dp
         )
 
-        // Center Floating Glass Status Capsule
+        // Center Floating Clear Glass Status Capsule
         Row(
             modifier = Modifier
                 .weight(1f)
                 .height(42.dp)
-                .liquidGlassSurface(
-                    glass = glass,
-                    shape = CircleShape,
-                    elevated = true,
-                    rimWidth = 1.dp
+                .opticalLiquidGlass(
+                    cornerRadius = 21.dp,
+                    variant = GlassMaterialVariant.CLEAR,
+                    shapeOverride = CircleShape
                 )
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -706,15 +706,14 @@ private fun GameFloatingTopBar(
             }
         }
 
-        // Right Floating Pause + Settings Capsule
+        // Right Floating Clear Glass Pause + Settings Capsule
         Row(
             modifier = Modifier
                 .height(42.dp)
-                .liquidGlassSurface(
-                    glass = glass,
-                    shape = CircleShape,
-                    elevated = true,
-                    rimWidth = 1.dp
+                .opticalLiquidGlass(
+                    cornerRadius = 21.dp,
+                    variant = GlassMaterialVariant.CLEAR,
+                    shapeOverride = CircleShape
                 )
                 .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -868,11 +867,9 @@ private fun FloatingGlassToolDock(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .liquidGlassSurface(
-                glass = glass,
-                shape = dockShape,
-                elevated = false,
-                rimWidth = 1.dp
+            .opticalLiquidGlass(
+                cornerRadius = 22.dp,
+                variant = GlassMaterialVariant.CLEAR
             )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -1098,12 +1095,10 @@ private fun LiquidDigitKey(
                 shape = shape
             )
     } else {
-        Modifier.liquidGlassSurface(
-            glass = glass,
-            shape = shape,
-            elevated = true,
-            tint = if (isNotesMode) MaterialTheme.colorScheme.primary else null,
-            rimWidth = 1.dp
+        Modifier.opticalLiquidGlass(
+            cornerRadius = 18.dp,
+            variant = GlassMaterialVariant.REGULAR,
+            tintOverride = if (isNotesMode) MaterialTheme.colorScheme.primary else null
         )
     }
 
@@ -1157,7 +1152,6 @@ private fun LiquidEraseKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glass = LocalGlassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -1165,7 +1159,6 @@ private fun LiquidEraseKey(
         animationSpec = GlassMotion.pressSpring(),
         label = "erase_key_scale"
     )
-    val shape = RoundedCornerShape(18.dp)
 
     Box(
         modifier = modifier
@@ -1175,11 +1168,9 @@ private fun LiquidEraseKey(
                 scaleY = pressScale
             }
             .alpha(if (enabled) 1f else 0.40f)
-            .liquidGlassSurface(
-                glass = glass,
-                shape = shape,
-                elevated = true,
-                rimWidth = 1.dp
+            .opticalLiquidGlass(
+                cornerRadius = 18.dp,
+                variant = GlassMaterialVariant.REGULAR
             )
             .clickable(
                 enabled = enabled,

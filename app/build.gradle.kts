@@ -14,8 +14,8 @@ android {
         applicationId = "com.atelier.sudoku"
         minSdk = 31
         targetSdk = 35
-        versionCode = 8
-        versionName = "2.2.1"
+        versionCode = 9
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
