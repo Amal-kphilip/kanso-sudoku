@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.atelier.sudoku.data.preferences.UserPreferences
+import com.atelier.sudoku.domain.engine.AutoFillStep
 import com.atelier.sudoku.domain.engine.SudokuHint
 import com.atelier.sudoku.domain.model.Cell
 import com.atelier.sudoku.domain.model.CellPosition
@@ -93,6 +94,7 @@ fun SudokuBoardView(
     preferences: UserPreferences,
     isPaused: Boolean,
     activeHint: SudokuHint?,
+    autoFillStep: AutoFillStep? = null,
     popSignal: CellAnimationSignal?,
     shakeSignal: CellAnimationSignal?,
     completionWave: CompletionWaveSignal?,
@@ -193,16 +195,19 @@ fun SudokuBoardView(
 
                             val isSelected = preferences.highlightSelected && selectedCell == pos
                             val isPeer = preferences.highlightPeerZones &&
+                                autoFillStep == null &&
                                 selectedCell != null &&
                                 selectedCell != pos &&
                                 pos.sharesPeerUnitWith(selectedCell)
                             val isMatchingDigit = preferences.highlightMatchingDigits &&
+                                autoFillStep == null &&
                                 highlightedDigit != null &&
                                 cell.value == highlightedDigit &&
                                 !isSelected
                             val isConflict = preferences.highlightConflicts && cell.isConflict
-                            val isHintTarget = activeHint?.primaryCell == pos
-                            val isHintEvidence = activeHint?.evidenceCells?.contains(pos) == true
+                            val isHintTarget = activeHint?.primaryCell == pos || autoFillStep?.target == pos
+                            val isHintEvidence = activeHint?.evidenceCells?.contains(pos) == true ||
+                                (autoFillStep?.highlightZone?.contains(pos) == true && autoFillStep.target != pos)
 
                             val waveRank = waveOrderMap[pos]
                             val totalWaveCount = waveOrderMap.size.coerceAtLeast(1)

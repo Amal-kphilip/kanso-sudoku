@@ -128,7 +128,10 @@ fun SudokuNavHost(
 
             GameScreen(
                 state = state,
-                onBack = { navController.popBackStack() },
+                onBack = {
+                    gameViewModel.stopAutoFill()
+                    navController.popBackStack()
+                },
                 onCellClick = gameViewModel::onCellTapped,
                 onDigitClick = gameViewModel::onDigitTapped,
                 onUndo = gameViewModel::onUndo,
@@ -138,6 +141,11 @@ fun SudokuNavHost(
                 onDismissHint = gameViewModel::dismissHint,
                 onApplyHint = gameViewModel::applyActiveHint,
                 onToggleInputMode = gameViewModel::toggleInputMode,
+                onToggleAutoFill = gameViewModel::onToggleAutoFill,
+                onToggleAutoFillPause = gameViewModel::toggleAutoFillPause,
+                onAutoFillNextStep = gameViewModel::stepAutoFillNext,
+                onToggleAutoFillSpeed = gameViewModel::toggleAutoFillSpeed,
+                onStopAutoFill = gameViewModel::stopAutoFill,
                 onSetPaused = gameViewModel::setPaused,
                 onNewPuzzle = { gameViewModel.startNewPuzzle() },
                 onContinueAfterMistakes = gameViewModel::continueAfterMistakeLimit,

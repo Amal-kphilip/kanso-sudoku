@@ -10,6 +10,8 @@ import com.atelier.sudoku.audio.FeedbackController
 import com.atelier.sudoku.data.preferences.UserPreferences
 import com.atelier.sudoku.data.preferences.UserPreferencesRepository
 import com.atelier.sudoku.data.repository.SudokuRepository
+import com.atelier.sudoku.domain.engine.AutoFillStep
+import com.atelier.sudoku.domain.engine.AutoFillStepFinder
 import com.atelier.sudoku.domain.engine.HintAction
 import com.atelier.sudoku.domain.engine.SmartHintEngine
 import com.atelier.sudoku.domain.engine.SudokuGenerator
@@ -37,6 +39,18 @@ enum class InputMode {
     CELL_FIRST,
     DIGIT_FIRST
 }
+
+enum class AutoFillSpeed(val label: String, val delayMs: Long) {
+    NORMAL("1x", 1_500L),
+    FAST("2x", 600L)
+}
+
+data class AutoFillUiState(
+    val isActive: Boolean = false,
+    val isPaused: Boolean = false,
+    val speed: AutoFillSpeed = AutoFillSpeed.NORMAL,
+    val currentStep: AutoFillStep? = null
+)
 
 data class CellAnimationSignal(
     val position: CellPosition,
@@ -76,6 +90,7 @@ data class GameUiState(
     val hintsUsed: Int = 0,
     val undoDepth: Int = 0,
     val activeHint: SudokuHint? = null,
+    val autoFill: AutoFillUiState = AutoFillUiState(),
     val popSignal: CellAnimationSignal? = null,
     val shakeSignal: CellAnimationSignal? = null,
     val completionWave: CompletionWaveSignal? = null,
@@ -114,6 +129,7 @@ private data class InternalGameState(
     val hintsUsed: Int = 0,
     val validStreak: Int = 0,
     val activeHint: SudokuHint? = null,
+    val autoFill: AutoFillUiState = AutoFillUiState(),
     val popSignal: CellAnimationSignal? = null,
     val shakeSignal: CellAnimationSignal? = null,
     val completionWave: CompletionWaveSignal? = null,
@@ -144,6 +160,7 @@ class GameViewModel(
 
     private var signalCounter = 1L
     private var timerJob: Job? = null
+    private var autoFillJob: Job? = null
 
     val uiState: StateFlow<GameUiState> = combine(
         internalState,
@@ -165,6 +182,7 @@ class GameViewModel(
             hintsUsed = state.hintsUsed,
             undoDepth = state.undoStack.size,
             activeHint = state.activeHint,
+            autoFill = state.autoFill,
             popSignal = state.popSignal,
             shakeSignal = state.shakeSignal,
             completionWave = state.completionWave,
@@ -271,6 +289,11 @@ class GameViewModel(
         val board = state.board ?: return
         if (state.isPaused || state.completionSummary != null) return
 
+        // Automatically stop auto-fill if the player taps a cell manually
+        if (state.autoFill.isActive) {
+            stopAutoFill()
+        }
+
         savedStateHandle[KEY_SELECTED_INDEX] = position.index
 
         if (state.inputMode == InputMode.DIGIT_FIRST && state.lockedDigit != null) {
@@ -292,6 +315,10 @@ class GameViewModel(
         val state = internalState.value
         val board = state.board ?: return
         if (state.isPaused || state.completionSummary != null) return
+
+        if (state.autoFill.isActive) {
+            stopAutoFill()
+        }
 
         if (state.inputMode == InputMode.DIGIT_FIRST) {
             feedbackController.onCellSelect()
@@ -335,6 +362,10 @@ class GameViewModel(
         val board = state.board ?: return
         if (state.isPaused || state.completionSummary != null || state.undoStack.isEmpty()) return
 
+        if (state.autoFill.isActive) {
+            stopAutoFill()
+        }
+
         feedbackController.onPencilOrUndo()
         val lastSnapshot = state.undoStack.last()
         val restored = board.restore(lastSnapshot)
@@ -353,6 +384,10 @@ class GameViewModel(
         val board = state.board ?: return
         val target = state.selectedCell ?: return
         if (state.isPaused || state.completionSummary != null) return
+
+        if (state.autoFill.isActive) {
+            stopAutoFill()
+        }
 
         val cell = board.cellAt(target)
         if (cell.isGiven || (cell.value == 0 && !cell.hasNotes)) return
@@ -379,6 +414,10 @@ class GameViewModel(
         val state = internalState.value
         val board = state.board ?: return
         if (state.isPaused || state.completionSummary != null) return
+
+        if (state.autoFill.isActive) {
+            stopAutoFill()
+        }
 
         val existingHint = state.activeHint
         if (existingHint != null) {
@@ -438,8 +477,210 @@ class GameViewModel(
         }
     }
 
+    // ---------------- Interactive Step-by-Step Auto-Fill ----------------
+
+    fun onToggleAutoFill() {
+        val state = internalState.value
+        if (state.autoFill.isActive) {
+            stopAutoFill()
+        } else {
+            startAutoFill()
+        }
+    }
+
+    fun startAutoFill() {
+        val state = internalState.value
+        val board = state.board ?: return
+        if (state.isPaused || state.completionSummary != null || board.isSolved) return
+
+        autoFillJob?.cancel()
+        internalState.update {
+            it.copy(
+                activeHint = null,
+                autoFill = it.autoFill.copy(
+                    isActive = true,
+                    isPaused = false,
+                    currentStep = null
+                )
+            )
+        }
+        launchAutoFillLoop(executeImmediately = true)
+    }
+
+    fun toggleAutoFillPause() {
+        val current = internalState.value.autoFill
+        if (!current.isActive) return
+        val nextPaused = !current.isPaused
+        internalState.update {
+            it.copy(autoFill = it.autoFill.copy(isPaused = nextPaused))
+        }
+        if (nextPaused) {
+            autoFillJob?.cancel()
+        } else {
+            launchAutoFillLoop(executeImmediately = true)
+        }
+    }
+
+    fun stepAutoFillNext() {
+        val state = internalState.value
+        if (!state.autoFill.isActive || state.isPaused || state.completionSummary != null) return
+
+        autoFillJob?.cancel()
+        viewModelScope.launch {
+            val shouldContinue = executeSingleAutoFillStep()
+            val after = internalState.value.autoFill
+            if (shouldContinue && after.isActive && !after.isPaused) {
+                launchAutoFillLoop(executeImmediately = false)
+            }
+        }
+    }
+
+    fun toggleAutoFillSpeed() {
+        val current = internalState.value.autoFill
+        val nextSpeed = if (current.speed == AutoFillSpeed.NORMAL) {
+            AutoFillSpeed.FAST
+        } else {
+            AutoFillSpeed.NORMAL
+        }
+        internalState.update {
+            it.copy(autoFill = it.autoFill.copy(speed = nextSpeed))
+        }
+        if (current.isActive && !current.isPaused) {
+            autoFillJob?.cancel()
+            launchAutoFillLoop(executeImmediately = false)
+        }
+    }
+
+    fun stopAutoFill() {
+        autoFillJob?.cancel()
+        autoFillJob = null
+        internalState.update {
+            if (!it.autoFill.isActive && it.autoFill.currentStep == null) {
+                it
+            } else {
+                it.copy(
+                    autoFill = AutoFillUiState(speed = it.autoFill.speed)
+                )
+            }
+        }
+    }
+
+    private fun launchAutoFillLoop(executeImmediately: Boolean) {
+        autoFillJob?.cancel()
+        autoFillJob = viewModelScope.launch {
+            if (executeImmediately) {
+                val keepGoing = executeSingleAutoFillStep()
+                if (!keepGoing) return@launch
+            }
+            while (isActive) {
+                val state = internalState.value
+                if (!state.autoFill.isActive || state.autoFill.isPaused || state.isPaused || state.completionSummary != null) {
+                    break
+                }
+                delay(state.autoFill.speed.delayMs)
+                val latest = internalState.value
+                if (!latest.autoFill.isActive || latest.autoFill.isPaused || latest.isPaused || latest.completionSummary != null) {
+                    break
+                }
+                val keepGoing = executeSingleAutoFillStep()
+                if (!keepGoing) break
+            }
+        }
+    }
+
+    private suspend fun executeSingleAutoFillStep(): Boolean {
+        val state = internalState.value
+        val board = state.board ?: return false
+        if (state.isPaused || state.completionSummary != null || board.isSolved) {
+            stopAutoFill()
+            return false
+        }
+
+        val step = withContext(Dispatchers.Default) {
+            AutoFillStepFinder.findNextStep(board)
+        }
+        if (step == null) {
+            stopAutoFill()
+            return false
+        }
+
+        val snapshot = board.snapshot()
+
+        if (step.digit == 0) {
+            // Clear a conflicting player entry safely and record on Undo stack
+            feedbackController.onPencilOrUndo()
+            val cleanedBoard = board.erase(step.target)
+            internalState.update {
+                it.copy(
+                    board = cleanedBoard,
+                    undoStack = it.undoStack + snapshot,
+                    selectedCell = step.target,
+                    activeHint = null,
+                    autoFill = it.autoFill.copy(currentStep = step)
+                )
+            }
+            persistSnapshotAsync()
+            return true
+        }
+
+        val outcome = board.placeDigit(
+            position = step.target,
+            digit = step.digit,
+            autoPruneNotes = true
+        )
+        if (!outcome.changed) {
+            stopAutoFill()
+            return false
+        }
+
+        val waveCells = outcome.waveCellsFrom(step.target)
+        val waveSignal = if (waveCells.isNotEmpty()) {
+            CompletionWaveSignal(
+                orderedCells = waveCells,
+                isFullPuzzle = outcome.puzzleSolved,
+                triggerId = ++signalCounter
+            )
+        } else null
+
+        when {
+            outcome.puzzleSolved -> feedbackController.onPuzzleSolved()
+            waveCells.isNotEmpty() -> feedbackController.onUnitComplete()
+            else -> feedbackController.onValidPlacement(streakIndex = state.validStreak)
+        }
+
+        internalState.update {
+            it.copy(
+                board = outcome.board,
+                undoStack = it.undoStack + snapshot,
+                selectedCell = step.target,
+                validStreak = it.validStreak + 1,
+                activeHint = null,
+                autoFill = if (outcome.puzzleSolved) {
+                    AutoFillUiState(speed = it.autoFill.speed)
+                } else {
+                    it.autoFill.copy(currentStep = step)
+                },
+                popSignal = CellAnimationSignal(step.target, ++signalCounter),
+                completionWave = waveSignal ?: it.completionWave
+            )
+        }
+
+        if (outcome.puzzleSolved) {
+            autoFillJob?.cancel()
+            autoFillJob = null
+            finalizeGame(won = true)
+            return false
+        } else {
+            persistSnapshotAsync()
+            return true
+        }
+    }
+
     fun setPaused(paused: Boolean) {
         if (internalState.value.completionSummary != null) return
+        if (paused && internalState.value.autoFill.isActive) {
+            stopAutoFill()
+        }
         internalState.update { it.copy(isPaused = paused) }
         if (paused) {
             persistSnapshotAsync()
@@ -447,6 +688,7 @@ class GameViewModel(
     }
 
     fun startNewPuzzle(difficulty: Difficulty = internalState.value.difficulty) {
+        stopAutoFill()
         viewModelScope.launch {
             internalState.update { it.copy(isLoading = true, completionSummary = null, isPaused = false) }
             val generated = withContext(Dispatchers.Default) {

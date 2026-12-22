@@ -1,13 +1,16 @@
 package com.atelier.sudoku.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,12 +40,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -95,6 +101,7 @@ import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
 import com.atelier.sudoku.ui.theme.LocalGlassPalette
 import com.atelier.sudoku.ui.theme.liquidGlassSurface
 import com.atelier.sudoku.ui.util.formatDurationSeconds
+import com.atelier.sudoku.ui.viewmodel.AutoFillUiState
 import com.atelier.sudoku.ui.viewmodel.GameCompletionSummary
 import com.atelier.sudoku.ui.viewmodel.GameUiState
 import com.atelier.sudoku.ui.viewmodel.InputMode
@@ -119,6 +126,11 @@ fun GameScreen(
     onDismissHint: () -> Unit,
     onApplyHint: (SudokuHint) -> Unit,
     onToggleInputMode: () -> Unit,
+    onToggleAutoFill: () -> Unit = {},
+    onToggleAutoFillPause: () -> Unit = {},
+    onAutoFillNextStep: () -> Unit = {},
+    onToggleAutoFillSpeed: () -> Unit = {},
+    onStopAutoFill: () -> Unit = {},
     onSetPaused: (Boolean) -> Unit,
     onNewPuzzle: () -> Unit,
     onContinueAfterMistakes: () -> Unit,
@@ -130,6 +142,7 @@ fun GameScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE && !currentState.isLoading && currentState.completionSummary == null) {
+                onStopAutoFill()
                 onSetPaused(true)
             }
         }
@@ -139,12 +152,15 @@ fun GameScreen(
 
     var showInlineSettings by remember { mutableStateOf(false) }
 
-    // Reliable system back navigation: dismiss active dialogs first or cleanly return to Home
+    // Reliable system back gesture: dismiss active overlays/hints or cleanly return to Home
     BackHandler(enabled = true) {
         when {
             showInlineSettings -> showInlineSettings = false
             state.activeHint != null -> onDismissHint()
-            else -> onBack()
+            else -> {
+                onStopAutoFill()
+                onBack()
+            }
         }
     }
 
@@ -152,13 +168,13 @@ fun GameScreen(
     val isPauseOverlayVisible = state.isPaused && !isGameOver && !showInlineSettings
     val isOverlayActive = isGameOver || state.isPaused || showInlineSettings
 
-    // Root Box separates the blurred background game layer from crisp sibling dialog/sheet overlays
+    // Root Box strictly separates the blurred background game container from crisp sibling overlays
     LiquidGlassBackdrop(
         modifier = modifier,
         overlayBlurActive = isOverlayActive,
         overlayBlurRadius = 22.dp,
         overlay = {
-            // Sibling 1: Paused Glass Dialog (sharp & interactive above blurred game layer)
+            // Sibling 1: Paused Glass Dialog
             GlassDialogOverlay(
                 visible = isPauseOverlayVisible,
                 onDismissRequest = { onSetPaused(false) }
@@ -332,6 +348,7 @@ fun GameScreen(
                         preferences = state.preferences,
                         isPaused = state.isPaused,
                         activeHint = state.activeHint,
+                        autoFillStep = state.autoFill.currentStep.takeIf { state.autoFill.isActive },
                         popSignal = state.popSignal,
                         shakeSignal = state.shakeSignal,
                         completionWave = state.completionWave,
@@ -340,15 +357,31 @@ fun GameScreen(
                     )
                 }
 
-                // 3. Floating Bottom Instrument Deck (Smart Hint + Floating Glass Toolbar + 5x2 Keypad)
+                // 3. Floating Bottom Instrument Deck (Auto-Fill Pill / Smart Hint + Toolbar + 5x2 Keypad)
                 Column(
                     modifier = Modifier
                         .widthIn(max = 500.dp)
                         .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
+                    // Interactive Step-by-Step Auto-Fill Explanation Pill
                     AnimatedVisibility(
-                        visible = state.activeHint != null && !state.isPaused,
+                        visible = state.autoFill.isActive && !state.isPaused,
+                        enter = fadeIn() + expandVertically(animationSpec = GlassMotion.sheetSpring()),
+                        exit = fadeOut() + shrinkVertically(animationSpec = GlassMotion.sheetSpring())
+                    ) {
+                        AutoFillExplanationGlassPill(
+                            autoFill = state.autoFill,
+                            onTogglePause = onToggleAutoFillPause,
+                            onNextStep = onAutoFillNextStep,
+                            onToggleSpeed = onToggleAutoFillSpeed,
+                            onStop = onStopAutoFill
+                        )
+                    }
+
+                    // Smart Hint Banner (when not in auto-fill)
+                    AnimatedVisibility(
+                        visible = state.activeHint != null && !state.autoFill.isActive && !state.isPaused,
                         enter = fadeIn() + expandVertically(animationSpec = GlassMotion.sheetSpring()),
                         exit = fadeOut() + shrinkVertically(animationSpec = GlassMotion.sheetSpring())
                     ) {
@@ -367,11 +400,13 @@ fun GameScreen(
                         isNotesMode = state.isNotesMode,
                         inputMode = state.inputMode,
                         hasActiveHint = state.activeHint != null,
+                        isAutoFillActive = state.autoFill.isActive,
                         isPaused = state.isPaused,
                         onUndo = onUndo,
                         onToggleNotes = onToggleNotes,
                         onToggleInputMode = onToggleInputMode,
-                        onHint = onHint
+                        onHint = onHint,
+                        onToggleAutoFill = onToggleAutoFill
                     )
 
                     LiquidGlassKeypad(
@@ -387,6 +422,174 @@ fun GameScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AutoFillExplanationGlassPill(
+    autoFill: AutoFillUiState,
+    onTogglePause: () -> Unit,
+    onNextStep: () -> Unit,
+    onToggleSpeed: () -> Unit,
+    onStop: () -> Unit
+) {
+    val glass = LocalGlassPalette.current
+    val step = autoFill.currentStep
+
+    GlassCard(
+        cornerRadius = 22.dp,
+        elevated = true,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Left: Technique badge + status
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = step?.technique?.label ?: "Auto-fill",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                    if (step != null && step.digit in 1..9) {
+                        Text(
+                            text = "${step.target.label} → ${step.digit}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Right: Speed (1x/2x), Pause/Resume, Next Step, Stop
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Speed toggle pill
+                    Box(
+                        modifier = Modifier
+                            .height(30.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (glass.isDark) Color.White.copy(alpha = 0.11f)
+                                else Color.Black.copy(alpha = 0.07f)
+                            )
+                            .clickable(onClick = onToggleSpeed)
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = autoFill.speed.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    MiniPlaybackButton(
+                        icon = if (autoFill.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        contentDescription = if (autoFill.isPaused) "Resume auto-fill" else "Pause auto-fill",
+                        emphasized = autoFill.isPaused,
+                        onClick = onTogglePause
+                    )
+
+                    MiniPlaybackButton(
+                        icon = Icons.Rounded.SkipNext,
+                        contentDescription = "Next step",
+                        emphasized = false,
+                        onClick = onNextStep
+                    )
+
+                    MiniPlaybackButton(
+                        icon = Icons.Rounded.Stop,
+                        contentDescription = "Stop auto-fill",
+                        emphasized = false,
+                        tint = MaterialTheme.colorScheme.error,
+                        onClick = onStop
+                    )
+                }
+            }
+
+            // Plain-English explanation text with smooth crossfade per step
+            AnimatedContent(
+                targetState = step?.explanation ?: "Finding the next logical move…",
+                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
+                label = "autofill_explanation_text"
+            ) { explanation ->
+                Text(
+                    text = explanation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPlaybackButton(
+    icon: ImageVector,
+    contentDescription: String,
+    emphasized: Boolean,
+    onClick: () -> Unit,
+    tint: Color = if (emphasized) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+) {
+    val glass = LocalGlassPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1f,
+        animationSpec = GlassMotion.pressSpring(),
+        label = "playback_btn_scale"
+    )
+
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(
+                when {
+                    emphasized -> MaterialTheme.colorScheme.primary
+                    glass.isDark -> Color.White.copy(alpha = 0.11f)
+                    else -> Color.Black.copy(alpha = 0.07f)
+                }
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }
 
@@ -625,11 +828,13 @@ private fun FloatingGlassToolDock(
     isNotesMode: Boolean,
     inputMode: InputMode,
     hasActiveHint: Boolean,
+    isAutoFillActive: Boolean,
     isPaused: Boolean,
     onUndo: () -> Unit,
     onToggleNotes: () -> Unit,
     onToggleInputMode: () -> Unit,
-    onHint: () -> Unit
+    onHint: () -> Unit,
+    onToggleAutoFill: () -> Unit
 ) {
     val glass = LocalGlassPalette.current
     val dockShape = RoundedCornerShape(22.dp)
@@ -644,7 +849,7 @@ private fun FloatingGlassToolDock(
                 rimWidth = 1.dp
             )
             .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         GlassToolButton(
@@ -661,15 +866,15 @@ private fun FloatingGlassToolDock(
             enabled = !isPaused,
             active = isNotesMode,
             onClick = onToggleNotes,
-            modifier = Modifier.weight(1.05f)
+            modifier = Modifier.weight(1f)
         )
         GlassToolButton(
             icon = Icons.Rounded.Lock,
-            label = if (inputMode == InputMode.DIGIT_FIRST) "Lock on" else "Digit lock",
+            label = if (inputMode == InputMode.DIGIT_FIRST) "Lock on" else "Lock",
             enabled = !isPaused,
             active = inputMode == InputMode.DIGIT_FIRST,
             onClick = onToggleInputMode,
-            modifier = Modifier.weight(1.05f)
+            modifier = Modifier.weight(1f)
         )
         GlassToolButton(
             icon = Icons.Rounded.Lightbulb,
@@ -677,7 +882,15 @@ private fun FloatingGlassToolDock(
             enabled = !isPaused,
             active = hasActiveHint,
             onClick = onHint,
-            modifier = Modifier.weight(0.9f)
+            modifier = Modifier.weight(1f)
+        )
+        GlassToolButton(
+            icon = Icons.Rounded.AutoAwesome,
+            label = "Auto-fill",
+            enabled = !isPaused,
+            active = isAutoFillActive,
+            onClick = onToggleAutoFill,
+            modifier = Modifier.weight(1f)
         )
     }
 }
@@ -694,7 +907,7 @@ private fun GlassToolButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
+        targetValue = if (isPressed) 0.92f else 1f,
         animationSpec = GlassMotion.pressSpring(),
         label = "tool_press_scale"
     )
@@ -709,11 +922,11 @@ private fun GlassToolButton(
         label = "tool_fg_color"
     )
 
-    val pillShape = RoundedCornerShape(18.dp)
+    val pillShape = RoundedCornerShape(17.dp)
 
-    Row(
+    Column(
         modifier = modifier
-            .height(40.dp)
+            .height(48.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -727,20 +940,22 @@ private fun GlassToolButton(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = fgColor,
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(17.dp)
         )
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            fontFamily = KansoFontFamily,
             fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
             color = fgColor,
             maxLines = 1,
@@ -868,7 +1083,7 @@ private fun LiquidDigitKey(
 
     Box(
         modifier = modifier
-            .height(56.dp)
+            .height(54.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -928,7 +1143,7 @@ private fun LiquidEraseKey(
 
     Box(
         modifier = modifier
-            .height(56.dp)
+            .height(54.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale

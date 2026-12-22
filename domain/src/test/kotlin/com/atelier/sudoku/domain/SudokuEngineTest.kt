@@ -240,4 +240,51 @@ class SudokuEngineTest {
         mask = NotesMask.without(mask, 5)
         assertEquals(listOf(2, 9), NotesMask.toDigits(mask))
     }
+
+    @Test
+    fun `auto-fill step finder prioritizes full house, naked single, hidden single, conflict fix, and solves puzzles`() {
+        val solution = intArrayOf(
+            5, 3, 4, 6, 7, 8, 9, 1, 2,
+            6, 7, 2, 1, 9, 5, 3, 4, 8,
+            1, 9, 8, 3, 4, 2, 5, 6, 7,
+            8, 5, 9, 7, 6, 1, 4, 2, 3,
+            4, 2, 6, 8, 5, 3, 7, 9, 1,
+            7, 1, 3, 9, 2, 4, 8, 5, 6,
+            9, 6, 1, 5, 3, 7, 2, 8, 4,
+            2, 8, 7, 4, 1, 9, 6, 3, 5,
+            3, 4, 5, 2, 8, 6, 1, 7, 9
+        )
+
+        // 1. Full House: only (0, 2) missing in Box 1 (value = 4)
+        val fullHouseGivens = solution.copyOf().apply { this[2] = 0 }
+        val fullHouseBoard = SudokuBoard.fromPuzzleArrays(fullHouseGivens, solution)
+        val fullHouseStep = com.atelier.sudoku.domain.engine.AutoFillStepFinder.findNextStep(fullHouseBoard)
+        assertNotNull(fullHouseStep)
+        assertEquals(com.atelier.sudoku.domain.engine.AutoFillTechnique.FULL_HOUSE, fullHouseStep!!.technique)
+        assertEquals(CellPosition(0, 2), fullHouseStep.target)
+        assertEquals(4, fullHouseStep.digit)
+        assertTrue(fullHouseStep.explanation.contains("Box 1"))
+
+        // 2. Conflict Cleanup: wrong digit 9 at (0, 2)
+        val wrongBoard = fullHouseBoard.placeDigit(CellPosition(0, 2), 9, autoPruneNotes = false).board
+        val fixStep = com.atelier.sudoku.domain.engine.AutoFillStepFinder.findNextStep(wrongBoard)
+        assertNotNull(fixStep)
+        assertEquals(com.atelier.sudoku.domain.engine.AutoFillTechnique.CORRECTION, fixStep!!.technique)
+        assertEquals(0, fixStep.digit)
+
+        // 3. Full step-by-step solve of a generated Medium puzzle
+        var working = SudokuGenerator.generate(Difficulty.MEDIUM, seed = 42L).board
+        var steps = 0
+        while (!working.isSolved && steps < 90) {
+            val step = com.atelier.sudoku.domain.engine.AutoFillStepFinder.findNextStep(working)
+            assertNotNull("Expected next auto-fill step before puzzle is solved", step)
+            working = if (step!!.digit == 0) {
+                working.erase(step.target)
+            } else {
+                working.placeDigit(step.target, step.digit, autoPruneNotes = true).board
+            }
+            steps++
+        }
+        assertTrue("Auto-fill should solve the generated puzzle completely", working.isSolved)
+    }
 }

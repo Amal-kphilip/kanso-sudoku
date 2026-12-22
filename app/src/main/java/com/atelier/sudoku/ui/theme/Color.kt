@@ -29,19 +29,20 @@ data class SudokuBoardColors(
 )
 
 /**
- * Adaptive Liquid Glass material tokens with 4 harmonized drifting ambient orbs:
- * - Ultra-translucent fills (White 0.07–0.12 in Dark Mode; 0.58–0.74 in Light Mode)
- * - Rich obsidian (#0B0D12) / clean off-white (#F5F7FA) canvases
+ * Adaptive Liquid Glass material tokens paired with 5 organic Lava Lamp wax blob colors:
+ * - Ultra-translucent fills (White 0.075–0.12 in Dark Mode; 0.58–0.74 in Light Mode)
+ * - Deep obsidian (#090B10) / warm alabaster (#F4F6FA) canvases
  * - Crisp 1dp vertical specular rim light (bright white top -> near-transparent bottom)
  */
 @Immutable
 data class GlassPalette(
     val isDark: Boolean,
     val backdropBase: Color,
-    val backdropOrbPrimary: Color,
-    val backdropOrbSecondary: Color,
-    val backdropOrbTertiary: Color,
-    val backdropOrbQuaternary: Color,
+    val lavaBlob0: Color,
+    val lavaBlob1: Color,
+    val lavaBlob2: Color,
+    val lavaBlob3: Color,
+    val lavaBlob4: Color,
     /** Standard translucent card / board / dock tint */
     val surfaceFill: Color,
     /** Airy uniform glass tint for interactive pills, buttons & 1–9 number keys */
@@ -73,7 +74,7 @@ val LocalGlassPalette = staticCompositionLocalOf {
     WarmPaperLightGlass
 }
 
-// ---------------- 1. WARM PAPER (Luminous Alabaster Light / Obsidian Emerald-Amber Dark) ----------------
+// ---------------- 1. WARM PAPER (Alabaster Pastel Lava / Obsidian Emerald-Cobalt-Amber Lava) ----------------
 
 val WarmPaperLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF0C6B52),
@@ -88,7 +89,7 @@ val WarmPaperLightScheme: ColorScheme = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFF9DDD2),
     onTertiaryContainer = Color(0xFF3E1608),
-    background = Color(0xFFF5F6F8),
+    background = Color(0xFFF4F6FA),
     onBackground = Color(0xFF141311),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF141311),
@@ -104,11 +105,12 @@ val WarmPaperLightScheme: ColorScheme = lightColorScheme(
 
 val WarmPaperLightGlass = GlassPalette(
     isDark = false,
-    backdropBase = Color(0xFFF5F7FA),
-    backdropOrbPrimary = Color(0xFF8CE2C8),    // soft mint-sage wash
-    backdropOrbSecondary = Color(0xFFF9C8A2),  // warm soft peach
-    backdropOrbTertiary = Color(0xFFA6CEFA),   // pale sky blue
-    backdropOrbQuaternary = Color(0xFFE7D7C2), // warm alabaster glow
+    backdropBase = Color(0xFFF4F6FA),
+    lavaBlob0 = Color(0xFF87CCF9), // soft sky blue
+    lavaBlob1 = Color(0xFFFBBFA0), // soft peach
+    lavaBlob2 = Color(0xFFC9BAFA), // pale lavender
+    lavaBlob3 = Color(0xFF8EE2C6), // soft seafoam mint
+    lavaBlob4 = Color(0xFFF9D8B0), // warm sunlit apricot
     surfaceFill = Color.White.copy(alpha = 0.58f),
     interactiveFill = Color.White.copy(alpha = 0.72f),
     modalFill = Color.White.copy(alpha = 0.80f),
@@ -155,11 +157,11 @@ val WarmPaperDarkScheme: ColorScheme = darkColorScheme(
     onTertiary = Color(0xFF471A0A),
     tertiaryContainer = Color(0xFF5C2B1A),
     onTertiaryContainer = Color(0xFFFFDDD2),
-    background = Color(0xFF0B0D12),
+    background = Color(0xFF090B10),
     onBackground = Color(0xFFF6F2EC),
-    surface = Color(0xFF15171F),
+    surface = Color(0xFF141720),
     onSurface = Color(0xFFF6F2EC),
-    surfaceVariant = Color(0xFF222530),
+    surfaceVariant = Color(0xFF202430),
     onSurfaceVariant = Color(0xFFB3ABA2),
     outline = Color(0xFF726A61),
     outlineVariant = Color(0xFF342F2B),
@@ -169,14 +171,15 @@ val WarmPaperDarkScheme: ColorScheme = darkColorScheme(
 
 val WarmPaperDarkGlass = GlassPalette(
     isDark = true,
-    backdropBase = Color(0xFF0B0D12),
-    backdropOrbPrimary = Color(0xFF0D7E62),    // deep emerald glow
-    backdropOrbSecondary = Color(0xFFA64B26),  // warm amber-terracotta
-    backdropOrbTertiary = Color(0xFF1D408C),   // midnight sapphire
-    backdropOrbQuaternary = Color(0xFF632B6C), // muted plum accent
+    backdropBase = Color(0xFF090B10),
+    lavaBlob0 = Color(0xFF1A4FD6), // deep cobalt
+    lavaBlob1 = Color(0xFF4725B8), // glowing indigo
+    lavaBlob2 = Color(0xFF832D85), // warm violet
+    lavaBlob3 = Color(0xFFB35E24), // subtle amber
+    lavaBlob4 = Color(0xFF0E7A66), // bioluminescent teal
     surfaceFill = Color.White.copy(alpha = 0.075f),
     interactiveFill = Color.White.copy(alpha = 0.12f),
-    modalFill = Color(0xB8111520),
+    modalFill = Color(0xBA0F131E),
     controlTrack = Color.White.copy(alpha = 0.065f),
     specularRimTop = Color.White.copy(alpha = 0.45f),
     specularRimMid = Color.White.copy(alpha = 0.14f),
@@ -207,7 +210,7 @@ val WarmPaperDarkBoardColors = SudokuBoardColors(
     waveHighlightFill = Color(0x5949C9A2)
 )
 
-// ---------------- 2. SLATE INK (iOS Glacier Light / Midnight Sapphire-Indigo-Plum Dark) ----------------
+// ---------------- 2. SLATE INK (Sky-Peach-Lavender Light / Cobalt-Indigo-Violet-Amber Dark) ----------------
 
 val SlateInkLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF007AFF),
@@ -219,7 +222,7 @@ val SlateInkLightScheme: ColorScheme = lightColorScheme(
     secondaryContainer = Color(0xFFE3EAF4),
     onSecondaryContainer = Color(0xFF0F172A),
     tertiary = Color(0xFF5E5CE6),
-    background = Color(0xFFF5F7FA),
+    background = Color(0xFFF4F6FA),
     onBackground = Color(0xFF0C1320),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF0C1320),
@@ -233,11 +236,12 @@ val SlateInkLightScheme: ColorScheme = lightColorScheme(
 
 val SlateInkLightGlass = GlassPalette(
     isDark = false,
-    backdropBase = Color(0xFFF5F7FA),
-    backdropOrbPrimary = Color(0xFF94C9FF),    // pale sky blue
-    backdropOrbSecondary = Color(0xFFC7B8FF),  // soft lavender
-    backdropOrbTertiary = Color(0xFFFBCBB0),   // soft peach
-    backdropOrbQuaternary = Color(0xFF99E8F2), // crisp aqua mist
+    backdropBase = Color(0xFFF4F6FA),
+    lavaBlob0 = Color(0xFF8BC4FF), // sky blue
+    lavaBlob1 = Color(0xFFC8B6FF), // pale lavender
+    lavaBlob2 = Color(0xFFFBC4A6), // soft peach
+    lavaBlob3 = Color(0xFF93E6F4), // cool ice aqua
+    lavaBlob4 = Color(0xFFE2C3FC), // soft orchid mist
     surfaceFill = Color.White.copy(alpha = 0.58f),
     interactiveFill = Color.White.copy(alpha = 0.74f),
     modalFill = Color.White.copy(alpha = 0.82f),
@@ -281,7 +285,7 @@ val SlateInkDarkScheme: ColorScheme = darkColorScheme(
     secondaryContainer = Color(0xFF1A2438),
     onSecondaryContainer = Color(0xFFE2E8F0),
     tertiary = Color(0xFFA79CFF),
-    background = Color(0xFF0B0D12),
+    background = Color(0xFF090B10),
     onBackground = Color(0xFFF4F7FD),
     surface = Color(0xFF121622),
     onSurface = Color(0xFFF4F7FD),
@@ -295,14 +299,15 @@ val SlateInkDarkScheme: ColorScheme = darkColorScheme(
 
 val SlateInkDarkGlass = GlassPalette(
     isDark = true,
-    backdropBase = Color(0xFF0B0D12),
-    backdropOrbPrimary = Color(0xFF1B52D6),    // midnight sapphire
-    backdropOrbSecondary = Color(0xFF5429B8),  // muted indigo
-    backdropOrbTertiary = Color(0xFF8C3E6B),   // warm plum accent
-    backdropOrbQuaternary = Color(0xFF0F6E8C), // deep glacial cyan
+    backdropBase = Color(0xFF090B10),
+    lavaBlob0 = Color(0xFF1B52DE), // deep cobalt
+    lavaBlob1 = Color(0xFF4F26C7), // indigo
+    lavaBlob2 = Color(0xFF8A2E8C), // warm violet
+    lavaBlob3 = Color(0xFFB36324), // subtle amber glow
+    lavaBlob4 = Color(0xFF116D94), // deep ocean cyan
     surfaceFill = Color.White.copy(alpha = 0.075f),
     interactiveFill = Color.White.copy(alpha = 0.12f),
-    modalFill = Color(0xBA0F1422),
+    modalFill = Color(0xBA0E1320),
     controlTrack = Color.White.copy(alpha = 0.065f),
     specularRimTop = Color.White.copy(alpha = 0.45f),
     specularRimMid = Color.White.copy(alpha = 0.15f),
@@ -333,7 +338,7 @@ val SlateInkDarkBoardColors = SudokuBoardColors(
     waveHighlightFill = Color(0x593B82F6)
 )
 
-// ---------------- 3. OLED NIGHT (Pure Black + Slow-Drifting Deep Jewel Orbs) ----------------
+// ---------------- 3. OLED NIGHT (Pure Black + Bioluminescent Deep Amber-Indigo-Violet Lava) ----------------
 
 val OledNightScheme: ColorScheme = darkColorScheme(
     primary = Color(0xFFF4CF82),
@@ -360,13 +365,14 @@ val OledNightScheme: ColorScheme = darkColorScheme(
 val OledNightGlass = GlassPalette(
     isDark = true,
     backdropBase = Color(0xFF000000),
-    backdropOrbPrimary = Color(0xFF7A5212),    // warm amber gold
-    backdropOrbSecondary = Color(0xFF1B3475),  // midnight sapphire
-    backdropOrbTertiary = Color(0xFF4E1D5C),   // muted plum
-    backdropOrbQuaternary = Color(0xFF0E5442), // deep jade
+    lavaBlob0 = Color(0xFF8A5914), // warm amber lava
+    lavaBlob1 = Color(0xFF1D3A8A), // deep cobalt
+    lavaBlob2 = Color(0xFF632175), // warm violet
+    lavaBlob3 = Color(0xFF372280), // deep indigo
+    lavaBlob4 = Color(0xFF0D5947), // jade ember
     surfaceFill = Color.White.copy(alpha = 0.07f),
     interactiveFill = Color.White.copy(alpha = 0.11f),
-    modalFill = Color(0xBF0B0C10),
+    modalFill = Color(0xBF0A0B10),
     controlTrack = Color.White.copy(alpha = 0.06f),
     specularRimTop = Color.White.copy(alpha = 0.45f),
     specularRimMid = Color.White.copy(alpha = 0.14f),
@@ -423,11 +429,12 @@ fun dynamicGlassPaletteFromScheme(scheme: ColorScheme, isDark: Boolean): GlassPa
     return if (isDark) {
         GlassPalette(
             isDark = true,
-            backdropBase = Color(0xFF0B0D12),
-            backdropOrbPrimary = scheme.primary,
-            backdropOrbSecondary = scheme.tertiary,
-            backdropOrbTertiary = scheme.secondary,
-            backdropOrbQuaternary = scheme.primaryContainer,
+            backdropBase = Color(0xFF090B10),
+            lavaBlob0 = scheme.primary,
+            lavaBlob1 = scheme.tertiary,
+            lavaBlob2 = scheme.secondary,
+            lavaBlob3 = scheme.primaryContainer,
+            lavaBlob4 = scheme.tertiaryContainer,
             surfaceFill = Color.White.copy(alpha = 0.075f),
             interactiveFill = Color.White.copy(alpha = 0.12f),
             modalFill = scheme.surface.copy(alpha = 0.74f),
@@ -443,11 +450,12 @@ fun dynamicGlassPaletteFromScheme(scheme: ColorScheme, isDark: Boolean): GlassPa
     } else {
         GlassPalette(
             isDark = false,
-            backdropBase = Color(0xFFF5F7FA),
-            backdropOrbPrimary = scheme.primary.copy(alpha = 0.55f),
-            backdropOrbSecondary = scheme.tertiary.copy(alpha = 0.52f),
-            backdropOrbTertiary = scheme.secondary.copy(alpha = 0.45f),
-            backdropOrbQuaternary = scheme.primaryContainer,
+            backdropBase = Color(0xFFF4F6FA),
+            lavaBlob0 = scheme.primary.copy(alpha = 0.55f),
+            lavaBlob1 = scheme.tertiary.copy(alpha = 0.52f),
+            lavaBlob2 = scheme.secondary.copy(alpha = 0.45f),
+            lavaBlob3 = scheme.primaryContainer,
+            lavaBlob4 = scheme.tertiaryContainer,
             surfaceFill = Color.White.copy(alpha = 0.58f),
             interactiveFill = Color.White.copy(alpha = 0.74f),
             modalFill = Color.White.copy(alpha = 0.80f),
