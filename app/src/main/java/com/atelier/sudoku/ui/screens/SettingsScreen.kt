@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,23 +16,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +39,7 @@ import com.atelier.sudoku.data.preferences.EditorialTheme
 import com.atelier.sudoku.data.preferences.ThemeDarkConfig
 import com.atelier.sudoku.data.preferences.UserPreferences
 import com.atelier.sudoku.ui.theme.KansoSudokuTheme
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -70,13 +67,13 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .height(50.dp)
+                    .padding(horizontal = 4.dp)
             ) {
                 IconButton(onClick = onBack) {
                     Icon(
@@ -85,12 +82,12 @@ fun SettingsScreen(
                     )
                 }
                 Text(
-                    text = "Preferences & Studio",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(start = 4.dp)
+                    text = "SETTINGS",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             SettingsContent(
                 preferences = preferences,
@@ -105,13 +102,13 @@ fun SettingsScreen(
                 onToggleHighlightPeerZones = onToggleHighlightPeerZones,
                 onToggleHighlightMatchingDigits = onToggleHighlightMatchingDigits,
                 onToggleHighlightConflicts = onToggleHighlightConflicts,
-                onToggleDimCompletedDigits = onToggleDimCompletedDigits
+                onToggleDimCompletedDigits = onToggleDimCompletedDigits,
+                modifier = Modifier.verticalScroll(rememberScrollState())
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContent(
     preferences: UserPreferences,
@@ -129,229 +126,217 @@ fun SettingsContent(
     onToggleDimCompletedDigits: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val boxShape = RoundedCornerShape(6.dp)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Editorial Theme Swatches
-        SectionHeader("Editorial Theme")
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (theme in EditorialTheme.entries) {
-                ThemeSwatchRow(
+        // 1. Theme Palette Table
+        SectionLabel("PALETTE")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(boxShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+        ) {
+            EditorialTheme.entries.forEachIndexed { idx, theme ->
+                ThemeTableRow(
                     theme = theme,
                     selected = preferences.theme == theme,
                     onClick = { onSelectTheme(theme) }
                 )
+                if (idx < EditorialTheme.entries.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
         }
 
         if (preferences.theme != EditorialTheme.OLED_NIGHT) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .clip(boxShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+            ) {
                 ThemeDarkConfig.entries.forEachIndexed { index, cfg ->
-                    SegmentedButton(
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = ThemeDarkConfig.entries.size
-                        ),
-                        selected = preferences.darkConfig == cfg,
-                        onClick = { onSelectDarkConfig(cfg) }
+                    val active = preferences.darkConfig == cfg
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(
+                                if (active) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.surface
+                            )
+                            .clickable { onSelectDarkConfig(cfg) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(cfg.label)
+                        Text(
+                            text = cfg.label.uppercase(Locale.US),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
+                    if (index < ThemeDarkConfig.entries.lastIndex) {
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
         // 2. Sound & Haptics
-        SectionHeader("Sound & Tactile Haptics")
-        PreferenceSwitchRow(
-            title = "Acoustic Sound Effects",
-            subtitle = "Wood taps, marimba plucks, and warm chord chimes",
-            checked = preferences.soundEnabled,
-            onCheckedChange = onToggleSound
-        )
-        PreferenceSwitchRow(
-            title = "Tactile Haptics",
-            subtitle = "Subtle ticks on selection and vibration cues on conflicts",
-            checked = preferences.hapticsEnabled,
-            onCheckedChange = onToggleHaptics
-        )
+        SectionLabel("FEEDBACK")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(boxShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+        ) {
+            SwitchTableRow("Sound Effects", preferences.soundEnabled, onToggleSound)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchTableRow("Haptics", preferences.hapticsEnabled, onToggleHaptics)
+        }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        // 3. Rules & Assist
+        SectionLabel("RULES & INPUT")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(boxShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+        ) {
+            SwitchTableRow("Show Timer", preferences.showTimer, onToggleShowTimer)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchTableRow("3-Mistake Limit", preferences.mistakeLimitEnabled, onToggleMistakeLimit)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchTableRow("Auto-Prune Notes", preferences.autoPruneNotes, onToggleAutoPruneNotes)
+        }
 
-        // 3. Gameplay Assist & Rules
-        SectionHeader("Gameplay")
-        PreferenceSwitchRow(
-            title = "Show Elapsed Timer",
-            subtitle = "Display solve timer in the game top bar",
-            checked = preferences.showTimer,
-            onCheckedChange = onToggleShowTimer
-        )
-        PreferenceSwitchRow(
-            title = "3-Mistake Challenge Limit",
-            subtitle = "Prompt when 3 incorrect placements occur",
-            checked = preferences.mistakeLimitEnabled,
-            onCheckedChange = onToggleMistakeLimit
-        )
-        PreferenceSwitchRow(
-            title = "Auto-Prune Pencil Marks",
-            subtitle = "Automatically clear matching notes in row, column, and box",
-            checked = preferences.autoPruneNotes,
-            onCheckedChange = onToggleAutoPruneNotes
-        )
+        // 4. Board Highlighting
+        SectionLabel("BOARD HIGHLIGHTS")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(boxShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+        ) {
+            SwitchTableRow("Selected Cell", preferences.highlightSelected, onToggleHighlightSelected)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchTableRow("Row, Column & Box", preferences.highlightPeerZones, onToggleHighlightPeerZones)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchTableRow("Matching Digits", preferences.highlightMatchingDigits, onToggleHighlightMatchingDigits)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchTableRow("Conflict Highlight", preferences.highlightConflicts, onToggleHighlightConflicts)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchTableRow("Dim Completed Keys", preferences.dimCompletedDigits, onToggleDimCompletedDigits)
+        }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-        // 4. Smart Highlighting
-        SectionHeader("Smart Highlighting")
-        PreferenceSwitchRow(
-            title = "Selected Cell Focus",
-            subtitle = "Tint the currently active board square",
-            checked = preferences.highlightSelected,
-            onCheckedChange = onToggleHighlightSelected
-        )
-        PreferenceSwitchRow(
-            title = "Row, Column & 3×3 Box Cross-Hair",
-            subtitle = "Softly shade peer units intersecting the selected cell",
-            checked = preferences.highlightPeerZones,
-            onCheckedChange = onToggleHighlightPeerZones
-        )
-        PreferenceSwitchRow(
-            title = "Matching-Number Highlight",
-            subtitle = "Illuminate identical digits and pencil notes across the board",
-            checked = preferences.highlightMatchingDigits,
-            onCheckedChange = onToggleHighlightMatchingDigits
-        )
-        PreferenceSwitchRow(
-            title = "Gentle Conflict Pulse",
-            subtitle = "Subtle coral breathing highlight on clashing entries",
-            checked = preferences.highlightConflicts,
-            onCheckedChange = onToggleHighlightConflicts
-        )
-        PreferenceSwitchRow(
-            title = "Dim Completed Keypad Digits",
-            subtitle = "Fade number keys once all 9 instances are validly placed",
-            checked = preferences.dimCompletedDigits,
-            onCheckedChange = onToggleDimCompletedDigits
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun SectionHeader(title: String) {
+private fun SectionLabel(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
 
 @Composable
-private fun ThemeSwatchRow(
+private fun ThemeTableRow(
     theme: EditorialTheme,
     selected: Boolean,
     onClick: () -> Unit
 ) {
     val (bgPreview, accentPreview) = when (theme) {
-        EditorialTheme.WARM_PAPER -> Color(0xFFFAF6F0) to Color(0xFF3E5F52)
-        EditorialTheme.SLATE_INK -> Color(0xFFF3F6FA) to Color(0xFF33558B)
-        EditorialTheme.OLED_NIGHT -> Color(0xFF000000) to Color(0xFFD9C39E)
-        EditorialTheme.DYNAMIC_COLOR -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.tertiary
+        EditorialTheme.WARM_PAPER -> Color(0xFFF6F2EA) to Color(0xFF1B4D3E)
+        EditorialTheme.SLATE_INK -> Color(0xFFF1F5F9) to Color(0xFF1D4ED8)
+        EditorialTheme.OLED_NIGHT -> Color(0xFF000000) to Color(0xFFE5C07B)
+        EditorialTheme.DYNAMIC_COLOR -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.primary
     }
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        },
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .let { m ->
-                if (selected) {
-                    m.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-                } else m
-            }
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surface
+            )
             .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(bgPreview)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                    .size(24.dp)
+                    .background(bgPreview, RoundedCornerShape(3.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(accentPreview)
+                        .size(10.dp)
+                        .background(accentPreview, RoundedCornerShape(2.dp))
                 )
             }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = theme.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = theme.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = theme.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+        }
+
+        if (selected) {
+            Text(
+                text = "ACTIVE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
 
 @Composable
-private fun PreferenceSwitchRow(
+private fun SwitchTableRow(
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange
@@ -359,7 +344,7 @@ private fun PreferenceSwitchRow(
     }
 }
 
-@Preview(showBackground = true, name = "Settings Screen - Slate Ink")
+@Preview(showBackground = true, name = "Settings Screen - Swiss Slate Ink")
 @Composable
 private fun SettingsScreenPreview() {
     KansoSudokuTheme(editorialTheme = EditorialTheme.SLATE_INK) {
