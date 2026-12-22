@@ -64,7 +64,6 @@ fun DailyCalendarCard(
     GlassCard(
         cornerRadius = 24.dp,
         elevated = false,
-        shadowElevation = 6.dp,
         contentPadding = PaddingValues(16.dp),
         modifier = modifier.fillMaxWidth()
     ) {

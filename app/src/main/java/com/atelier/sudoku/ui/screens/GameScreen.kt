@@ -1,5 +1,6 @@
 package com.atelier.sudoku.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,13 +45,10 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -82,12 +82,13 @@ import com.atelier.sudoku.domain.model.CellPosition
 import com.atelier.sudoku.domain.model.SudokuBoard
 import com.atelier.sudoku.ui.components.SudokuBoardView
 import com.atelier.sudoku.ui.preview.PreviewSampleData
+import com.atelier.sudoku.ui.theme.GlassBottomSheetOverlay
 import com.atelier.sudoku.ui.theme.GlassCard
+import com.atelier.sudoku.ui.theme.GlassDialogOverlay
 import com.atelier.sudoku.ui.theme.GlassIconButton
 import com.atelier.sudoku.ui.theme.GlassMotion
 import com.atelier.sudoku.ui.theme.GlassPrimaryButton
 import com.atelier.sudoku.ui.theme.GlassSecondaryButton
-import com.atelier.sudoku.ui.theme.GlassSheetContainer
 import com.atelier.sudoku.ui.theme.KansoFontFamily
 import com.atelier.sudoku.ui.theme.KansoSudokuTheme
 import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
@@ -105,7 +106,6 @@ private val KeypadNumeralStyle = TextStyle(
     platformStyle = PlatformTextStyle(includeFontPadding = false)
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameScreen(
     state: GameUiState,
@@ -138,13 +138,132 @@ fun GameScreen(
     }
 
     var showInlineSettings by remember { mutableStateOf(false) }
-    val glass = LocalGlassPalette.current
-    val hasSheetOpen = showInlineSettings || state.completionSummary != null
 
+    // Reliable system back navigation: dismiss active dialogs first or cleanly return to Home
+    BackHandler(enabled = true) {
+        when {
+            showInlineSettings -> showInlineSettings = false
+            state.activeHint != null -> onDismissHint()
+            else -> onBack()
+        }
+    }
+
+    val isGameOver = state.completionSummary != null
+    val isPauseOverlayVisible = state.isPaused && !isGameOver && !showInlineSettings
+    val isOverlayActive = isGameOver || state.isPaused || showInlineSettings
+
+    // Root Box separates the blurred background game layer from crisp sibling dialog/sheet overlays
     LiquidGlassBackdrop(
         modifier = modifier,
-        blurOverlayActive = hasSheetOpen,
-        blurRadius = 18.dp
+        overlayBlurActive = isOverlayActive,
+        overlayBlurRadius = 22.dp,
+        overlay = {
+            // Sibling 1: Paused Glass Dialog (sharp & interactive above blurred game layer)
+            GlassDialogOverlay(
+                visible = isPauseOverlayVisible,
+                onDismissRequest = { onSetPaused(false) }
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Paused",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "The board is hidden while paused",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(22.dp))
+                    GlassPrimaryButton(
+                        text = "Resume",
+                        onClick = { onSetPaused(false) },
+                        height = 50.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Back to home",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Sibling 2: Game Over (3/3 mistakes) & Victory Glass Dialog
+            GlassDialogOverlay(
+                visible = isGameOver,
+                onDismissRequest = if (state.completionSummary?.won == true) onBack else null
+            ) {
+                state.completionSummary?.let { summary ->
+                    CalmFinishGlassDialogContent(
+                        summary = summary,
+                        onPlayAnother = onNewPuzzle,
+                        onReturnHome = onBack,
+                        onSecondChance = onContinueAfterMistakes
+                    )
+                }
+            }
+
+            // Sibling 3: Inline Settings Glass Bottom Sheet
+            GlassBottomSheetOverlay(
+                visible = showInlineSettings && settingsSheetContent != null,
+                onDismissRequest = { showInlineSettings = false }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    GlassIconButton(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = "Close settings",
+                        onClick = { showInlineSettings = false },
+                        size = 34.dp,
+                        iconSize = 17.dp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 520.dp)
+                ) {
+                    settingsSheetContent?.invoke()
+                }
+            }
+        }
     ) {
         if (state.isLoading || state.board == null) {
             Box(
@@ -217,7 +336,6 @@ fun GameScreen(
                         shakeSignal = state.shakeSignal,
                         completionWave = state.completionWave,
                         onCellClick = onCellClick,
-                        onResumeFromPause = { onSetPaused(false) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -270,51 +388,6 @@ fun GameScreen(
             }
         }
     }
-
-    if (showInlineSettings && settingsSheetContent != null) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showInlineSettings = false },
-            sheetState = sheetState,
-            containerColor = Color.Transparent,
-            scrimColor = glass.sheetScrim,
-            dragHandle = null
-        ) {
-            GlassSheetContainer {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 4.dp)
-                )
-                settingsSheetContent()
-            }
-        }
-    }
-
-    state.completionSummary?.let { summary ->
-        val finishSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = {
-                if (summary.won) onBack()
-            },
-            sheetState = finishSheetState,
-            containerColor = Color.Transparent,
-            scrimColor = glass.sheetScrim,
-            dragHandle = null
-        ) {
-            GlassSheetContainer {
-                CalmFinishGlassSheetContent(
-                    summary = summary,
-                    onPlayAnother = onNewPuzzle,
-                    onReturnHome = onBack,
-                    onSecondChance = onContinueAfterMistakes
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -361,7 +434,7 @@ private fun GameFloatingTopBar(
                     glass = glass,
                     shape = CircleShape,
                     elevated = true,
-                    shadowElevation = 6.dp
+                    rimWidth = 1.dp
                 )
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -387,8 +460,8 @@ private fun GameFloatingTopBar(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(
-                            if (isDanger) MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
-                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                            if (isDanger) MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         )
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 )
@@ -412,7 +485,7 @@ private fun GameFloatingTopBar(
                     glass = glass,
                     shape = CircleShape,
                     elevated = true,
-                    shadowElevation = 6.dp
+                    rimWidth = 1.dp
                 )
                 .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -479,8 +552,6 @@ private fun SmartHintGlassBanner(
     GlassCard(
         cornerRadius = 22.dp,
         elevated = true,
-        withFrostLayer = true,
-        shadowElevation = 10.dp,
         contentPadding = PaddingValues(14.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -496,7 +567,7 @@ private fun SmartHintGlassBanner(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 )
                 Box(
@@ -570,7 +641,7 @@ private fun FloatingGlassToolDock(
                 glass = glass,
                 shape = dockShape,
                 elevated = false,
-                shadowElevation = 8.dp
+                rimWidth = 1.dp
             )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -679,8 +750,9 @@ private fun GlassToolButton(
 }
 
 /**
- * Ergonomic 5x2 Liquid Glass keypad with large rounded touch targets, bold optical numerals,
- * subtle remaining-count badges, and fluid spring press compression (zero per-key RenderEffect).
+ * Clean, airy 5x2 Liquid Glass keypad:
+ * Uniform low-opacity translucent glass fill, razor-sharp 1dp top-lit specular rim,
+ * zero heavy dark bottom gradients, high-contrast 26sp numerals, and spring compression.
  */
 @Composable
 private fun LiquidGlassKeypad(
@@ -774,23 +846,13 @@ private fun LiquidDigitKey(
     val keyModifier = if (isLocked) {
         Modifier
             .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.96f),
-                        MaterialTheme.colorScheme.primary
-                    )
-                ),
-                shape = shape
-            )
+            .background(color = MaterialTheme.colorScheme.primary, shape = shape)
             .border(
                 width = 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.65f),
-                        Color.White.copy(alpha = 0.15f),
-                        Color.White.copy(alpha = 0.30f)
-                    )
+                brush = Brush.verticalGradient(
+                    0.0f to Color.White.copy(alpha = 0.65f),
+                    0.45f to Color.White.copy(alpha = 0.16f),
+                    1.0f to Color.White.copy(alpha = 0.05f)
                 ),
                 shape = shape
             )
@@ -798,9 +860,9 @@ private fun LiquidDigitKey(
         Modifier.liquidGlassSurface(
             glass = glass,
             shape = shape,
-            elevated = !isNotesMode,
+            elevated = true,
             tint = if (isNotesMode) MaterialTheme.colorScheme.primary else null,
-            shadowElevation = if (glass.isDark) 6.dp else 4.dp
+            rimWidth = 1.dp
         )
     }
 
@@ -875,8 +937,8 @@ private fun LiquidEraseKey(
             .liquidGlassSurface(
                 glass = glass,
                 shape = shape,
-                elevated = false,
-                shadowElevation = if (glass.isDark) 6.dp else 4.dp
+                elevated = true,
+                rimWidth = 1.dp
             )
             .clickable(
                 enabled = enabled,
@@ -896,7 +958,7 @@ private fun LiquidEraseKey(
 }
 
 @Composable
-private fun CalmFinishGlassSheetContent(
+private fun CalmFinishGlassDialogContent(
     summary: GameCompletionSummary,
     onPlayAnother: () -> Unit,
     onReturnHome: () -> Unit,
@@ -904,11 +966,7 @@ private fun CalmFinishGlassSheetContent(
 ) {
     val glass = LocalGlassPalette.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 22.dp, vertical = 6.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         if (summary.won) {
             Text(
                 text = if (summary.isDailyChallenge) "Daily puzzle" else summary.difficulty.label,
@@ -942,8 +1000,7 @@ private fun CalmFinishGlassSheetContent(
             Spacer(modifier = Modifier.height(18.dp))
             GlassCard(
                 cornerRadius = 20.dp,
-                elevated = false,
-                shadowElevation = 0.dp
+                elevated = false
             ) {
                 Row(
                     modifier = Modifier
@@ -970,7 +1027,7 @@ private fun CalmFinishGlassSheetContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(22.dp))
             GlassPrimaryButton(
                 text = "New ${summary.difficulty.label.lowercase(Locale.US)} game",
                 onClick = onPlayAnother,
@@ -990,9 +1047,15 @@ private fun CalmFinishGlassSheetContent(
             }
         } else {
             Text(
-                text = "Three mistakes",
-                style = MaterialTheme.typography.headlineSmall,
+                text = "Game over",
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.error
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Three mistakes reached",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -1000,7 +1063,7 @@ private fun CalmFinishGlassSheetContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(22.dp))
             GlassPrimaryButton(
                 text = "Keep playing",
                 onClick = onSecondChance,
@@ -1020,7 +1083,7 @@ private fun CalmFinishGlassSheetContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Home",
+                    text = "Back to home",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

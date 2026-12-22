@@ -2,11 +2,19 @@ package com.atelier.sudoku.ui.theme
 
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -45,14 +54,12 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -66,12 +73,12 @@ import androidx.compose.ui.unit.dp
 object GlassMotion {
     fun <T> pressSpring() = spring<T>(
         dampingRatio = 0.56f,
-        stiffness = 540f
+        stiffness = 560f
     )
 
     fun <T> selectionSpring() = spring<T>(
-        dampingRatio = 0.78f,
-        stiffness = 460f
+        dampingRatio = 0.76f,
+        stiffness = 480f
     )
 
     fun <T> sheetSpring() = spring<T>(
@@ -86,24 +93,29 @@ object GlassMotion {
 }
 
 /**
- * Full-screen atmospheric Liquid Glass backdrop.
+ * Full-screen vibrant atmospheric backdrop with a SINGLE static Android 12+ native
+ * [RenderEffect.createBlurEffect] hardware layer.
  *
- * Uses a SINGLE static Android 12+ native [RenderEffect.createBlurEffect] hardware layer over
- * soft luminous color pools so every translucent glass surface refracts real ambient light
- * with virtually zero per-frame GPU cost during 60/120fps gameplay.
+ * Notice the strict Z-layer separation:
+ * - [content] sits inside the base layer, which blurs cleanly via native [RenderEffect] ONLY
+ *   when [overlayBlurActive] is true (and sets `renderEffect = null` at rest for zero GPU cost).
+ * - [overlay] renders as a **direct sibling layer above** the blurred base layer inside the same
+ *   root [Box], guaranteeing crisp, sharp, interactive dialogs/sheets that never disappear or get
+ *   blurred along with the game board.
  */
 @Composable
 fun LiquidGlassBackdrop(
     modifier: Modifier = Modifier,
-    blurOverlayActive: Boolean = false,
-    blurRadius: Dp = 18.dp,
+    overlayBlurActive: Boolean = false,
+    overlayBlurRadius: Dp = 20.dp,
+    overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
     val glass = LocalGlassPalette.current
     val density = LocalDensity.current
 
-    // Static hardware-cached backdrop blur radius (in px) for smooth atmospheric light diffusion
-    val ambientBlurPx = with(density) { 46.dp.toPx() }
+    // Single static hardware-cached backdrop blur for rich, luminous ambient color refraction
+    val ambientBlurPx = with(density) { 54.dp.toPx() }
     val ambientRenderEffect = remember(ambientBlurPx) {
         RenderEffect.createBlurEffect(
             ambientBlurPx,
@@ -112,11 +124,10 @@ fun LiquidGlassBackdrop(
         ).asComposeRenderEffect()
     }
 
-    // Dynamic overlay blur (only active when a modal sheet or overlay opens; null at rest = 0 GPU cost)
     val animatedOverlayBlur by animateDpAsState(
-        targetValue = if (blurOverlayActive) blurRadius else 0.dp,
+        targetValue = if (overlayBlurActive) overlayBlurRadius else 0.dp,
         animationSpec = GlassMotion.sheetSpring(),
-        label = "screen_backdrop_blur"
+        label = "screen_overlay_blur"
     )
     val overlayBlurPx = with(density) { animatedOverlayBlur.toPx() }
 
@@ -125,59 +136,7 @@ fun LiquidGlassBackdrop(
             .fillMaxSize()
             .background(glass.backdropBase)
     ) {
-        // Static atmospheric ambient mesh blurred once via native Android 12+ RenderEffect
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    renderEffect = ambientRenderEffect
-                }
-        ) {
-            val w = size.width
-            val h = size.height
-            val orbAlphaPrimary = if (glass.isDark) 0.78f else 0.72f
-            val orbAlphaSecondary = if (glass.isDark) 0.65f else 0.62f
-            val orbAlphaTertiary = if (glass.isDark) 0.55f else 0.56f
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        glass.backdropOrbPrimary.copy(alpha = orbAlphaPrimary),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.16f, h * 0.12f),
-                    radius = w * 0.78f
-                ),
-                radius = w * 0.78f,
-                center = Offset(w * 0.16f, h * 0.12f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        glass.backdropOrbSecondary.copy(alpha = orbAlphaSecondary),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.88f, h * 0.36f),
-                    radius = w * 0.72f
-                ),
-                radius = w * 0.72f,
-                center = Offset(w * 0.88f, h * 0.36f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        glass.backdropOrbTertiary.copy(alpha = orbAlphaTertiary),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.28f, h * 0.86f),
-                    radius = w * 0.75f
-                ),
-                radius = w * 0.75f,
-                center = Offset(w * 0.28f, h * 0.86f)
-            )
-        }
-
-        // Foreground screen content — natively RenderEffect-blurred only when an overlay/sheet is open
+        // Layer 1: Vibrant atmospheric gradient mesh + base screen content
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -191,15 +150,72 @@ fun LiquidGlassBackdrop(
                     } else {
                         null
                     }
-                },
-            content = content
-        )
+                }
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        renderEffect = ambientRenderEffect
+                    }
+            ) {
+                val w = size.width
+                val h = size.height
+                val pAlpha = if (glass.isDark) 0.62f else 0.78f
+                val sAlpha = if (glass.isDark) 0.54f else 0.72f
+                val tAlpha = if (glass.isDark) 0.48f else 0.66f
+
+                // Upper-left luminous anchor orb
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            glass.backdropOrbPrimary.copy(alpha = pAlpha),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.14f, h * 0.12f),
+                        radius = w * 0.85f
+                    ),
+                    radius = w * 0.85f,
+                    center = Offset(w * 0.14f, h * 0.12f)
+                )
+                // Mid-right vibrant counter-orb (sits behind board & right cards)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            glass.backdropOrbSecondary.copy(alpha = sAlpha),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.90f, h * 0.42f),
+                        radius = w * 0.82f
+                    ),
+                    radius = w * 0.82f,
+                    center = Offset(w * 0.90f, h * 0.42f)
+                )
+                // Lower-left luminous pool (sits behind keypad & bottom CTA)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            glass.backdropOrbTertiary.copy(alpha = tAlpha),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.22f, h * 0.88f),
+                        radius = w * 0.84f
+                    ),
+                    radius = w * 0.84f,
+                    center = Offset(w * 0.22f, h * 0.88f)
+                )
+            }
+
+            content()
+        }
+
+        // Layer 2: Crisp sibling overlay layer (NEVER blurred)
+        overlay()
     }
 }
 
 /**
- * Applies a native Android 12+ [RenderEffect] blur to an overlay/static target only when active.
- * When inactive (`radius <= 0.5px`), `renderEffect` is cleared to `null` so zero overdraw occurs.
+ * Applies a native Android 12+ [RenderEffect] blur only when active (`null` at rest = 0 overdraw).
  */
 fun Modifier.nativeBackdropBlur(
     active: Boolean,
@@ -225,117 +241,79 @@ fun Modifier.nativeBackdropBlur(
 }
 
 /**
- * Core Liquid Glass surface decoration: layered translucent gradient fill, subtle internal
- * top specular sheen, luminous directional rim highlight, and delicate outer hairline.
+ * Crisp Liquid Glass surface modifier:
+ * - True ultra-low-opacity translucent fill (no heavy opaque grey slabs or dark drop-gradients).
+ * - Subtle top-edge catch-light sheen (top ~20% only).
+ * - Razor-sharp 1dp vertical specular rim border: bright crisp white at the top edge catching
+ *   overhead light, fading to near-transparent at the bottom edge.
  */
 fun Modifier.liquidGlassSurface(
     glass: GlassPalette,
     shape: Shape = RoundedCornerShape(24.dp),
     elevated: Boolean = false,
+    modal: Boolean = false,
     tint: Color? = null,
-    rimWidth: Dp = 1.dp,
-    shadowElevation: Dp = if (glass.isDark) 10.dp else 8.dp
+    rimWidth: Dp = 1.dp
 ): Modifier {
-    val topFill = tint?.copy(alpha = if (glass.isDark) 0.34f else 0.20f)
-        ?: if (elevated) glass.elevatedTop else glass.surfaceTop
-    val bottomFill = tint?.copy(alpha = if (glass.isDark) 0.18f else 0.10f)
-        ?: if (elevated) glass.elevatedBottom else glass.surfaceBottom
+    val fillColor = when {
+        tint != null -> tint.copy(alpha = if (glass.isDark) 0.22f else 0.16f)
+        modal -> glass.modalFill
+        elevated -> glass.interactiveFill
+        else -> glass.surfaceFill
+    }
 
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            glass.specularRimStart,
-            glass.specularRimMid,
-            glass.specularRimEnd
-        )
-    )
-
-    val topSheenBrush = Brush.verticalGradient(
-        colors = listOf(
-            glass.innerTopHighlight.copy(alpha = if (elevated) 0.55f else 0.35f),
-            Color.Transparent
-        )
+    val specularRimBrush = Brush.verticalGradient(
+        0.0f to glass.specularRimTop,
+        0.38f to glass.specularRimMid,
+        1.0f to glass.specularRimBottom
     )
 
     return this
-        .then(
-            if (shadowElevation > 0.dp) {
-                Modifier.shadow(
-                    elevation = shadowElevation,
-                    shape = shape,
-                    ambientColor = Color.Black.copy(alpha = if (glass.isDark) 0.45f else 0.10f),
-                    spotColor = Color.Black.copy(alpha = if (glass.isDark) 0.55f else 0.14f)
-                )
-            } else Modifier
-        )
         .clip(shape)
-        .background(
-            brush = Brush.verticalGradient(
-                colors = listOf(topFill, bottomFill)
-            ),
-            shape = shape
-        )
-        .background(
-            brush = topSheenBrush,
-            shape = shape
-        )
-        .border(width = rimWidth, brush = rimBrush, shape = shape)
-        .border(width = 0.5.dp, color = glass.outerHairline, shape = shape)
+        .background(color = fillColor, shape = shape)
+        .drawWithContent {
+            drawContent()
+            // Subtle overhead specular highlight across top lip only (no dark bottom gradient)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        glass.topSheen.copy(alpha = if (elevated || modal) glass.topSheen.alpha else glass.topSheen.alpha * 0.7f),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = size.height * 0.22f
+                )
+            )
+        }
+        .border(width = rimWidth, brush = specularRimBrush, shape = shape)
 }
 
 /**
- * Static Liquid Glass card with optional frosted internal refraction bloom via a cached
- * Android 12+ RenderEffect child layer. Ideal for cards, headers, banners, and floating bars.
+ * Crisp translucent Liquid Glass card.
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 24.dp,
     elevated: Boolean = false,
+    modal: Boolean = false,
     tint: Color? = null,
-    withFrostLayer: Boolean = false,
-    shadowElevation: Dp = 8.dp,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
     val glass = LocalGlassPalette.current
     val shape = RoundedCornerShape(cornerRadius)
-    val density = LocalDensity.current
 
     Box(
         modifier = modifier.liquidGlassSurface(
             glass = glass,
             shape = shape,
             elevated = elevated,
+            modal = modal,
             tint = tint,
-            shadowElevation = shadowElevation
+            rimWidth = 1.dp
         )
     ) {
-        if (withFrostLayer) {
-            val frostPx = with(density) { 18.dp.toPx() }
-            val frostEffect = remember(frostPx) {
-                RenderEffect.createBlurEffect(
-                    frostPx,
-                    frostPx,
-                    Shader.TileMode.CLAMP
-                ).asComposeRenderEffect()
-            }
-            Canvas(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { renderEffect = frostEffect }
-            ) {
-                drawCircle(
-                    color = glass.innerTopHighlight.copy(alpha = if (glass.isDark) 0.14f else 0.36f),
-                    radius = size.maxDimension * 0.42f,
-                    center = Offset(size.width * 0.18f, -size.height * 0.1f)
-                )
-                drawCircle(
-                    color = glass.accentGlow.copy(alpha = if (glass.isDark) 0.24f else 0.16f),
-                    radius = size.maxDimension * 0.36f,
-                    center = Offset(size.width * 0.88f, size.height * 1.05f)
-                )
-            }
-        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -346,7 +324,154 @@ fun GlassCard(
 }
 
 /**
- * Circular Liquid Glass icon button with fluid spring press physics and crisp specular rim.
+ * Centered sibling-layer Liquid Glass Dialog (used for Pause, Game Over, Victory) that floats
+ * sharply above the RenderEffect-blurred game layer with spring entrance & exit.
+ */
+@Composable
+fun GlassDialogOverlay(
+    visible: Boolean,
+    onDismissRequest: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val glass = LocalGlassPalette.current
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)),
+        exit = fadeOut(tween(140)),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(glass.overlayScrim)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onDismissRequest?.invoke() }
+                )
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .animateEnterExit(
+                        enter = scaleIn(
+                            initialScale = 0.92f,
+                            animationSpec = GlassMotion.sheetSpring()
+                        ),
+                        exit = scaleOut(
+                            targetScale = 0.95f,
+                            animationSpec = GlassMotion.sheetSpring()
+                        )
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {} // Consume taps inside dialog card
+                    )
+                    .liquidGlassSurface(
+                        glass = glass,
+                        shape = RoundedCornerShape(30.dp),
+                        modal = true,
+                        rimWidth = 1.dp
+                    )
+                    .padding(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = content
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Bottom-docked sibling-layer Liquid Glass Sheet (used for Inline Settings and Daily Calendar)
+ * floating crisply above the RenderEffect-blurred screen with spring slide-in/out.
+ */
+@Composable
+fun GlassBottomSheetOverlay(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val glass = LocalGlassPalette.current
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)),
+        exit = fadeOut(tween(140)),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(glass.overlayScrim)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismissRequest
+                ),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .animateEnterExit(
+                        enter = slideInVertically(
+                            initialOffsetY = { it / 2 },
+                            animationSpec = GlassMotion.sheetSpring()
+                        ),
+                        exit = slideOutVertically(
+                            targetOffsetY = { it / 2 },
+                            animationSpec = GlassMotion.sheetSpring()
+                        )
+                    )
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {} // Consume taps inside sheet
+                    )
+                    .liquidGlassSurface(
+                        glass = glass,
+                        shape = RoundedCornerShape(30.dp),
+                        modal = true,
+                        rimWidth = 1.dp
+                    )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (glass.isDark) Color.White.copy(alpha = 0.28f)
+                                else Color.Black.copy(alpha = 0.16f)
+                            )
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    content()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Circular Liquid Glass icon button with fluid spring press physics and crisp 1dp specular rim.
  */
 @Composable
 fun GlassIconButton(
@@ -375,12 +500,12 @@ fun GlassIconButton(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .alpha(if (enabled) 1f else 0.38f)
+            .alpha(if (enabled) 1f else 0.36f)
             .liquidGlassSurface(
                 glass = glass,
                 shape = CircleShape,
                 elevated = true,
-                shadowElevation = if (glass.isDark) 6.dp else 4.dp
+                rimWidth = 1.dp
             )
             .clickable(
                 enabled = enabled,
@@ -400,8 +525,8 @@ fun GlassIconButton(
 }
 
 /**
- * Luminous Liquid Glass primary action button with vibrant accent fill, overhead specular sheen,
- * and fluid spring compression.
+ * Luminous Liquid Glass primary action button with vibrant accent fill, clean overhead specular
+ * rim, and fluid spring compression.
  */
 @Composable
 fun GlassPrimaryButton(
@@ -412,7 +537,7 @@ fun GlassPrimaryButton(
     trailingIcon: ImageVector? = null,
     containerColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
-    height: Dp = 54.dp,
+    height: Dp = 52.dp,
     enabled: Boolean = true
 ) {
     val glass = LocalGlassPalette.current
@@ -425,12 +550,10 @@ fun GlassPrimaryButton(
     )
     val shape = RoundedCornerShape(999.dp)
 
-    val specularRim = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (glass.isDark) 0.55f else 0.70f),
-            Color.White.copy(alpha = 0.14f),
-            Color.White.copy(alpha = 0.28f)
-        )
+    val specularRim = Brush.verticalGradient(
+        0.0f to Color.White.copy(alpha = if (glass.isDark) 0.55f else 0.70f),
+        0.45f to Color.White.copy(alpha = 0.14f),
+        1.0f to Color.White.copy(alpha = 0.05f)
     )
 
     Box(
@@ -441,33 +564,18 @@ fun GlassPrimaryButton(
                 scaleY = pressScale
             }
             .alpha(if (enabled) 1f else 0.45f)
-            .shadow(
-                elevation = if (glass.isDark) 12.dp else 8.dp,
-                shape = shape,
-                ambientColor = containerColor.copy(alpha = 0.38f),
-                spotColor = containerColor.copy(alpha = 0.48f)
-            )
             .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        containerColor.copy(alpha = 0.96f),
-                        containerColor
-                    )
-                ),
-                shape = shape
-            )
+            .background(color = containerColor, shape = shape)
             .drawWithContent {
                 drawContent()
-                // Crisp liquid specular gloss along top edge
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (glass.isDark) 0.24f else 0.32f),
+                            Color.White.copy(alpha = if (glass.isDark) 0.22f else 0.28f),
                             Color.Transparent
                         ),
                         startY = 0f,
-                        endY = size.height * 0.52f
+                        endY = size.height * 0.45f
                     ),
                     cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
                 )
@@ -516,7 +624,7 @@ fun GlassPrimaryButton(
 }
 
 /**
- * Secondary frosted glass pill button.
+ * Secondary translucent glass pill button.
  */
 @Composable
 fun GlassSecondaryButton(
@@ -548,7 +656,7 @@ fun GlassSecondaryButton(
                 glass = glass,
                 shape = shape,
                 elevated = true,
-                shadowElevation = 4.dp
+                rimWidth = 1.dp
             )
             .clickable(
                 enabled = enabled,
@@ -569,7 +677,7 @@ fun GlassSecondaryButton(
 }
 
 /**
- * iOS-inspired Liquid Glass segmented control with a fluid spring-gliding frosted thumb pill.
+ * iOS-inspired Liquid Glass segmented control with a fluid spring-gliding glass thumb pill.
  */
 @Composable
 fun <T> GlassSegmentedControl(
@@ -591,8 +699,11 @@ fun <T> GlassSegmentedControl(
             .clip(trackShape)
             .background(glass.controlTrack, trackShape)
             .border(
-                width = 0.75.dp,
-                color = if (glass.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f),
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    0.0f to glass.specularRimTop.copy(alpha = glass.specularRimTop.alpha * 0.65f),
+                    1.0f to glass.specularRimBottom
+                ),
                 shape = trackShape
             )
             .padding(3.dp)
@@ -604,7 +715,6 @@ fun <T> GlassSegmentedControl(
             label = "segmented_thumb_offset"
         )
 
-        // Sliding Liquid Glass thumb
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
@@ -614,7 +724,7 @@ fun <T> GlassSegmentedControl(
                     glass = glass,
                     shape = thumbShape,
                     elevated = true,
-                    shadowElevation = 4.dp
+                    rimWidth = 1.dp
                 )
         )
 
@@ -650,54 +760,6 @@ fun <T> GlassSegmentedControl(
                     )
                 }
             }
-        }
-    }
-}
-
-/**
- * Floating Liquid Glass sheet container for modals (Daily Calendar, Inline Settings, Finish Sheet).
- * Designed to float cleanly with rounded corners, specular glass edge, and translucent grabber pill
- * over the natively RenderEffect-blurred screen behind it.
- */
-@Composable
-fun GlassSheetContainer(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val glass = LocalGlassPalette.current
-    val shape = RoundedCornerShape(30.dp)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .liquidGlassSurface(
-                glass = glass,
-                shape = shape,
-                elevated = true,
-                shadowElevation = 18.dp
-            )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp, bottom = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Subtle iOS glass grabber capsule
-            Box(
-                modifier = Modifier
-                    .width(40.dp)
-                    .height(4.5.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (glass.isDark) Color.White.copy(alpha = 0.28f)
-                        else Color.Black.copy(alpha = 0.16f)
-                    )
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            content()
         }
     }
 }

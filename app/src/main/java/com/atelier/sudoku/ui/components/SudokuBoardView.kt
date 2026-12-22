@@ -1,6 +1,5 @@
 package com.atelier.sudoku.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -11,34 +10,20 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,14 +57,11 @@ import com.atelier.sudoku.domain.engine.SudokuHint
 import com.atelier.sudoku.domain.model.Cell
 import com.atelier.sudoku.domain.model.CellPosition
 import com.atelier.sudoku.domain.model.SudokuBoard
-import com.atelier.sudoku.ui.theme.GlassCard
 import com.atelier.sudoku.ui.theme.GlassMotion
-import com.atelier.sudoku.ui.theme.GlassPrimaryButton
 import com.atelier.sudoku.ui.theme.KansoFontFamily
 import com.atelier.sudoku.ui.theme.LocalGlassPalette
 import com.atelier.sudoku.ui.theme.LocalSudokuBoardColors
 import com.atelier.sudoku.ui.theme.liquidGlassSurface
-import com.atelier.sudoku.ui.theme.nativeBackdropBlur
 import com.atelier.sudoku.ui.viewmodel.CellAnimationSignal
 import com.atelier.sudoku.ui.viewmodel.CompletionWaveSignal
 import kotlinx.coroutines.launch
@@ -97,12 +79,11 @@ private val CellOpticalTextStyle = TextStyle(
 )
 
 /**
- * Liquid Glass 9x9 Sudoku board designed for lag-free 60/120fps gameplay:
- * - No RenderEffect blurs on individual cells (zero cell-level GPU overdraw).
- * - Native Android 12+ RenderEffect blur activates ONLY when the board is paused.
- * - Single-Canvas spring-gliding liquid selection lens + crisp rounded grid dividers.
- * - Oversized optical digits, high-legibility 3x3 pencil marks, spring pops, conflict shake,
- *   and staggered completion waves.
+ * Crisp Liquid Glass 9x9 Sudoku board optimized for 60/120fps gameplay:
+ * - Zero RenderEffect blurs on cells or board during active gameplay.
+ * - Ultra-clean unselected cells separated by 0.12-alpha hairlines.
+ * - Glowing, spring-gliding tinted glass pill with a crisp 1.5dp luminous border on the active cell.
+ * - Masks digits/notes while paused so anti-peek stays airtight beneath the screen-level blur.
  */
 @Composable
 fun SudokuBoardView(
@@ -116,7 +97,6 @@ fun SudokuBoardView(
     shakeSignal: CellAnimationSignal?,
     completionWave: CompletionWaveSignal?,
     onCellClick: (CellPosition) -> Unit,
-    onResumeFromPause: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val boardColors = LocalSudokuBoardColors.current
@@ -134,15 +114,14 @@ fun SudokuBoardView(
         label = "conflict_alpha"
     )
 
-    // Fluid spring-gliding selection lens (snaps on first selection, springs smoothly thereafter)
+    // Spring-gliding Liquid Glass selection lens
     val lensCol = remember { Animatable(selectedCell?.col?.toFloat() ?: 0f) }
     val lensRow = remember { Animatable(selectedCell?.row?.toFloat() ?: 0f) }
     val lensAlpha = remember { Animatable(if (selectedCell != null) 1f else 0f) }
     var hadSelection by remember { mutableStateOf(selectedCell != null) }
 
     LaunchedEffect(selectedCell, preferences.highlightSelected) {
-        val show = selectedCell != null && preferences.highlightSelected
-        if (show && selectedCell != null) {
+        if (selectedCell != null && preferences.highlightSelected) {
             val springSpec = GlassMotion.selectionSpring<Float>()
             if (!hadSelection) {
                 lensCol.snapTo(selectedCell.col.toFloat())
@@ -187,23 +166,18 @@ fun SudokuBoardView(
                 glass = glass,
                 shape = boardShape,
                 elevated = false,
-                rimWidth = 1.2.dp,
-                shadowElevation = if (glass.isDark) 16.dp else 12.dp
-            )
-            .background(boardColors.boardSurface, boardShape),
+                rimWidth = 1.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
         val cellSideDp = maxWidth / 9f
-        // Dynamically scale numerals to ~64% of cell width for effortless legibility
         val valueFontSize: TextUnit = (cellSideDp.value * 0.64f).coerceIn(22f, 34f).sp
         val noteFontSize: TextUnit = (cellSideDp.value * 0.27f).coerceIn(10f, 14f).sp
 
-        // Board grid layer — native RenderEffect blur activates ONLY while paused (null during play)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(boardShape)
-                .nativeBackdropBlur(active = isPaused, radius = 22.dp)
         ) {
             // 1. Lightweight 9x9 cell grid (zero blurs per cell)
             Column(modifier = Modifier.fillMaxSize()) {
@@ -244,7 +218,6 @@ fun SudokuBoardView(
                                 valueFontSize = valueFontSize,
                                 noteFontSize = noteFontSize,
                                 highlightedDigit = if (isPaused) null else highlightedDigit,
-                                isSelected = !isPaused && isSelected,
                                 isPeer = !isPaused && isPeer,
                                 isMatchingDigit = !isPaused && isMatchingDigit,
                                 isConflict = !isPaused && isConflict,
@@ -265,16 +238,16 @@ fun SudokuBoardView(
                 }
             }
 
-            // 2. Single Canvas for grid lines + spring-gliding liquid glass selection lens
+            // 2. Single Canvas for delicate hairline grid + glowing 1.5dp spring selection pill
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val cellW = w / 9f
                 val cellH = h / 9f
-                val hairlinePx = 0.85.dp.toPx()
-                val subgridPx = 1.9.dp.toPx()
+                val hairlinePx = 0.75.dp.toPx()
+                val subgridPx = 1.6.dp.toPx()
 
-                // Inner 1x1 hairlines
+                // Delicate inner 1x1 cell hairlines (alpha = 0.12f)
                 for (i in 1..8) {
                     if (i % 3 != 0) {
                         val x = cellW * i
@@ -294,7 +267,7 @@ fun SudokuBoardView(
                     }
                 }
 
-                // 3x3 subgrid dividers
+                // Clean 3x3 subgrid dividers
                 for (i in listOf(3, 6)) {
                     val x = cellW * i
                     val y = cellH * i
@@ -312,132 +285,69 @@ fun SudokuBoardView(
                     )
                 }
 
-                // Spring-gliding Liquid Glass selection lens
+                // Glowing, tinted translucent selection pill with crisp 1.5dp luminous border
                 val alpha = lensAlpha.value
                 if (!isPaused && alpha > 0.01f) {
-                    val inset = 2.dp.toPx()
+                    val inset = 2.2.dp.toPx()
                     val radius = 10.dp.toPx()
                     val left = lensCol.value * cellW + inset
                     val top = lensRow.value * cellH + inset
                     val lensW = cellW - inset * 2f
                     val lensH = cellH - inset * 2f
+                    val center = Offset(left + lensW / 2f, top + lensH / 2f)
 
-                    // Translucent liquid lens fill
+                    // Subtle soft radial halo behind the active pill
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                boardColors.selectedCellStroke.copy(alpha = (if (glass.isDark) 0.28f else 0.18f) * alpha),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = cellW * 0.75f
+                        ),
+                        radius = cellW * 0.75f,
+                        center = center
+                    )
+
+                    // Tinted translucent glass pill fill
+                    drawRoundRect(
+                        color = boardColors.selectedCellFill.copy(alpha = boardColors.selectedCellFill.alpha * alpha),
+                        topLeft = Offset(left, top),
+                        size = Size(lensW, lensH),
+                        cornerRadius = CornerRadius(radius, radius)
+                    )
+
+                    // Subtle top-lip specular sheen
                     drawRoundRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                boardColors.selectedCellFill.copy(alpha = boardColors.selectedCellFill.alpha * 1.15f * alpha),
-                                boardColors.selectedCellFill.copy(alpha = boardColors.selectedCellFill.alpha * 0.65f * alpha)
+                                Color.White.copy(alpha = (if (glass.isDark) 0.24f else 0.50f) * alpha),
+                                Color.Transparent
+                            ),
+                            startY = top,
+                            endY = top + lensH * 0.36f
+                        ),
+                        topLeft = Offset(left + 1f, top + 1f),
+                        size = Size(lensW - 2f, lensH * 0.36f),
+                        cornerRadius = CornerRadius(radius, radius)
+                    )
+
+                    // Crisp 1.5dp luminous border
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = (if (glass.isDark) 0.75f else 0.90f) * alpha),
+                                boardColors.selectedCellStroke.copy(alpha = 0.95f * alpha)
                             ),
                             startY = top,
                             endY = top + lensH
                         ),
                         topLeft = Offset(left, top),
                         size = Size(lensW, lensH),
-                        cornerRadius = CornerRadius(radius, radius)
-                    )
-
-                    // Top specular reflection highlight inside lens
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = (if (glass.isDark) 0.24f else 0.55f) * alpha),
-                                Color.Transparent
-                            ),
-                            startY = top,
-                            endY = top + lensH * 0.45f
-                        ),
-                        topLeft = Offset(left + 1f, top + 1f),
-                        size = Size(lensW - 2f, lensH * 0.45f),
-                        cornerRadius = CornerRadius(radius, radius)
-                    )
-
-                    // Crisp luminous accent stroke
-                    drawRoundRect(
-                        color = boardColors.selectedCellStroke.copy(alpha = 0.92f * alpha),
-                        topLeft = Offset(left, top),
-                        size = Size(lensW, lensH),
                         cornerRadius = CornerRadius(radius, radius),
-                        style = Stroke(width = 2.dp.toPx())
+                        style = Stroke(width = 1.5.dp.toPx())
                     )
-                }
-            }
-        }
-
-        // Frosted Liquid Glass Pause Veil over the RenderEffect-blurred board
-        AnimatedVisibility(
-            visible = isPaused,
-            enter = fadeIn(tween(180)) + scaleIn(
-                initialScale = 0.94f,
-                animationSpec = GlassMotion.sheetSpring()
-            ),
-            exit = fadeOut(tween(140)) + scaleOut(
-                targetScale = 0.96f,
-                animationSpec = GlassMotion.sheetSpring()
-            ),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(boardShape)
-                    .background(
-                        if (glass.isDark) Color.Black.copy(alpha = 0.34f)
-                        else Color.White.copy(alpha = 0.32f)
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onResumeFromPause
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                GlassCard(
-                    cornerRadius = 26.dp,
-                    elevated = true,
-                    withFrostLayer = true,
-                    shadowElevation = 14.dp,
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 24.dp),
-                    modifier = Modifier.padding(horizontal = 28.dp)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = "Paused",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "The board is hidden while paused",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
-                        GlassPrimaryButton(
-                            text = "Resume",
-                            onClick = onResumeFromPause,
-                            height = 46.dp
-                        )
-                    }
                 }
             }
         }
@@ -450,7 +360,6 @@ private fun SudokuCellItem(
     valueFontSize: TextUnit,
     noteFontSize: TextUnit,
     highlightedDigit: Int?,
-    isSelected: Boolean,
     isPeer: Boolean,
     isMatchingDigit: Boolean,
     isConflict: Boolean,
@@ -466,8 +375,6 @@ private fun SudokuCellItem(
 ) {
     val boardColors = LocalSudokuBoardColors.current
 
-    // Note: selected cell fill is rendered by the spring-gliding lens in the board Canvas,
-    // keeping cell recompositions super clean and fluid!
     val baseTargetColor = when {
         isHintTarget -> boardColors.hintTargetFill
         isConflict -> boardColors.conflictFill.copy(alpha = conflictPulseAlpha)

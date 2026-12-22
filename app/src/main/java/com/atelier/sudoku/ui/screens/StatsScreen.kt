@@ -109,9 +109,7 @@ fun StatsScreen(
                 // 1. 2x2 Frosted Overview Grid
                 GlassCard(
                     cornerRadius = 26.dp,
-                    elevated = true,
-                    withFrostLayer = true,
-                    shadowElevation = 10.dp
+                    elevated = true
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -238,8 +236,7 @@ private fun DifficultyDetailGlassCard(stats: DifficultyStats) {
     val glass = LocalGlassPalette.current
     GlassCard(
         cornerRadius = 24.dp,
-        elevated = false,
-        shadowElevation = 6.dp
+        elevated = false
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -322,7 +319,6 @@ private fun WinRateGlassChartCard(perDifficulty: List<DifficultyStats>) {
     GlassCard(
         cornerRadius = 24.dp,
         elevated = false,
-        shadowElevation = 6.dp,
         contentPadding = PaddingValues(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -390,7 +386,6 @@ private fun RecentTimesGlassCard(timesSeconds: List<Long>) {
     GlassCard(
         cornerRadius = 24.dp,
         elevated = false,
-        shadowElevation = 6.dp,
         contentPadding = PaddingValues(18.dp)
     ) {
         Column {

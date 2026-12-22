@@ -147,7 +147,6 @@ fun SettingsContent(
         GlassCard(
             cornerRadius = 24.dp,
             elevated = false,
-            shadowElevation = 6.dp,
             contentPadding = PaddingValues(6.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -177,8 +176,7 @@ fun SettingsContent(
         GlassSectionLabel("Feedback")
         GlassCard(
             cornerRadius = 24.dp,
-            elevated = false,
-            shadowElevation = 6.dp
+            elevated = false
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SwitchGlassRow("Sound effects", preferences.soundEnabled, onToggleSound)
@@ -191,8 +189,7 @@ fun SettingsContent(
         GlassSectionLabel("Rules & input")
         GlassCard(
             cornerRadius = 24.dp,
-            elevated = false,
-            shadowElevation = 6.dp
+            elevated = false
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SwitchGlassRow("Show timer", preferences.showTimer, onToggleShowTimer)
@@ -207,8 +204,7 @@ fun SettingsContent(
         GlassSectionLabel("Board highlights")
         GlassCard(
             cornerRadius = 24.dp,
-            elevated = false,
-            shadowElevation = 6.dp
+            elevated = false
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 SwitchGlassRow("Selected cell", preferences.highlightSelected, onToggleHighlightSelected)

@@ -1,5 +1,6 @@
 package com.atelier.sudoku.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,10 +24,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,13 +38,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -63,12 +62,12 @@ import com.atelier.sudoku.data.repository.SavedGameSession
 import com.atelier.sudoku.domain.model.Difficulty
 import com.atelier.sudoku.ui.components.DailyCalendarCard
 import com.atelier.sudoku.ui.preview.PreviewSampleData
+import com.atelier.sudoku.ui.theme.GlassBottomSheetOverlay
 import com.atelier.sudoku.ui.theme.GlassCard
 import com.atelier.sudoku.ui.theme.GlassDivider
 import com.atelier.sudoku.ui.theme.GlassIconButton
 import com.atelier.sudoku.ui.theme.GlassMotion
 import com.atelier.sudoku.ui.theme.GlassPrimaryButton
-import com.atelier.sudoku.ui.theme.GlassSheetContainer
 import com.atelier.sudoku.ui.theme.KansoSudokuTheme
 import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
 import com.atelier.sudoku.ui.theme.LocalGlassPalette
@@ -79,7 +78,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -95,10 +93,67 @@ fun HomeScreen(
 ) {
     val glass = LocalGlassPalette.current
 
+    BackHandler(enabled = state.showDailyCalendarSheet) {
+        onToggleDailyCalendar(false)
+    }
+
     LiquidGlassBackdrop(
         modifier = modifier,
-        blurOverlayActive = state.showDailyCalendarSheet,
-        blurRadius = 18.dp
+        overlayBlurActive = state.showDailyCalendarSheet,
+        overlayBlurRadius = 20.dp,
+        overlay = {
+            GlassBottomSheetOverlay(
+                visible = state.showDailyCalendarSheet,
+                onDismissRequest = { onToggleDailyCalendar(false) }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Past daily puzzles",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Pick a day to play that day's puzzle.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        GlassIconButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = "Close calendar",
+                            onClick = { onToggleDailyCalendar(false) },
+                            size = 34.dp,
+                            iconSize = 17.dp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    DailyCalendarCard(
+                        yearMonth = state.displayedCalendarMonth,
+                        completedDatesIso = state.stats.completedDailyDates,
+                        currentDailyStreak = state.stats.currentDailyStreak,
+                        today = runCatching { LocalDate.parse(state.todayIso) }.getOrElse { LocalDate.now() },
+                        onPreviousMonth = { onShiftCalendarMonth(-1) },
+                        onNextMonth = { onShiftCalendarMonth(1) },
+                        onSelectDate = { date ->
+                            onToggleDailyCalendar(false)
+                            onStartDailyChallenge(date.toString())
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+            }
+        }
     ) {
         Column(
             modifier = Modifier
@@ -142,7 +197,7 @@ fun HomeScreen(
                             glass = glass,
                             shape = CircleShape,
                             elevated = true,
-                            shadowElevation = 6.dp
+                            rimWidth = 1.dp
                         )
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -180,7 +235,7 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Daily Puzzle Floating Glass Pill Card
+            // 3. Daily Puzzle Floating Glass Card
             DailyGlassCard(
                 todayIso = state.todayIso,
                 isCompleted = state.isTodayDailyCompleted,
@@ -208,51 +263,6 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
-
-    if (state.showDailyCalendarSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { onToggleDailyCalendar(false) },
-            sheetState = sheetState,
-            containerColor = Color.Transparent,
-            scrimColor = glass.sheetScrim,
-            dragHandle = null
-        ) {
-            GlassSheetContainer {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "Past daily puzzles",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Pick a day to play that day's puzzle.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 14.dp)
-                    )
-                    DailyCalendarCard(
-                        yearMonth = state.displayedCalendarMonth,
-                        completedDatesIso = state.stats.completedDailyDates,
-                        currentDailyStreak = state.stats.currentDailyStreak,
-                        today = runCatching { LocalDate.parse(state.todayIso) }.getOrElse { LocalDate.now() },
-                        onPreviousMonth = { onShiftCalendarMonth(-1) },
-                        onNextMonth = { onShiftCalendarMonth(1) },
-                        onSelectDate = { date ->
-                            onToggleDailyCalendar(false)
-                            onStartDailyChallenge(date.toString())
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -274,13 +284,11 @@ private fun ResumeGlassCard(
         label = "resume_card_press"
     )
     val primary = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
 
     GlassCard(
         cornerRadius = 26.dp,
         elevated = true,
-        withFrostLayer = true,
-        shadowElevation = 12.dp,
         contentPadding = PaddingValues(18.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -304,7 +312,6 @@ private fun ResumeGlassCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Luminous Progress Ring
                     Box(
                         modifier = Modifier.size(52.dp),
                         contentAlignment = Alignment.Center
@@ -400,8 +407,6 @@ private fun DailyGlassCard(
     GlassCard(
         cornerRadius = 24.dp,
         elevated = false,
-        withFrostLayer = true,
-        shadowElevation = 8.dp,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -443,7 +448,7 @@ private fun DailyGlassCard(
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -462,7 +467,7 @@ private fun DailyGlassCard(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(
-                            if (isCompleted) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                            if (isCompleted) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                             else MaterialTheme.colorScheme.primary
                         )
                         .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -518,7 +523,6 @@ private fun StatsGlassStrip(
     GlassCard(
         cornerRadius = 22.dp,
         elevated = false,
-        shadowElevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -601,7 +605,6 @@ private fun DifficultyGlassSection(
         GlassCard(
             cornerRadius = 24.dp,
             elevated = false,
-            shadowElevation = 8.dp,
             contentPadding = PaddingValues(6.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -613,7 +616,7 @@ private fun DifficultyGlassSection(
 
                     val rowBg by animateColorAsState(
                         targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.22f else 0.13f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.22f else 0.14f)
                         } else {
                             Color.Transparent
                         },
@@ -645,7 +648,7 @@ private fun DifficultyGlassSection(
                                     .clip(CircleShape)
                                     .background(
                                         if (isSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
