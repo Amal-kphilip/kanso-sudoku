@@ -8,6 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atelier.sudoku.data.preferences.EditorialTheme
@@ -24,9 +26,15 @@ class MainActivity : ComponentActivity() {
 
         val container = (application as SudokuApplication).container
 
+        // Read stored prefs once before the first frame so the very first composition already
+        // uses the user's real theme (no light-theme flash for dark / OLED users).
+        val initialPrefs: UserPreferences = runBlocking {
+            container.preferencesRepository.preferencesFlow.first()
+        }
+
         setContent {
             val prefs by container.preferencesRepository.preferencesFlow
-                .collectAsStateWithLifecycle(initialValue = UserPreferences())
+                .collectAsStateWithLifecycle(initialValue = initialPrefs)
 
             val systemDark = isSystemInDarkTheme()
             val isDarkActive = when {

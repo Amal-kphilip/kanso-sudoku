@@ -101,18 +101,18 @@ fun HomeScreen(
             ) {
                 Column {
                     Text(
-                        text = "KANSO",
+                        text = "Kanso",
                         style = MaterialTheme.typography.displaySmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     val dateStamp = runCatching {
                         LocalDate.parse(state.todayIso)
-                            .format(DateTimeFormatter.ofPattern("EEE • dd MMM yyyy", Locale.US))
-                            .uppercase(Locale.US)
+                            .format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.US))
+                            
                     }.getOrDefault(state.todayIso)
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "9×9 SUDOKU • $dateStamp",
+                        text = "$dateStamp",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -192,13 +192,13 @@ fun HomeScreen(
                         .padding(horizontal = 18.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = "DAILY ARCHIVE",
+                        text = "Past daily puzzles",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Select any date to play its deterministic puzzle.",
+                        text = "Pick a day to play that day's puzzle.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 14.dp)
@@ -275,9 +275,9 @@ private fun ResumeTicketCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val label = if (session.isDailyChallenge) {
-                    "IN PROGRESS • DAILY ${session.dailyDateIso ?: ""}"
+                    "Daily puzzle, ${session.dailyDateIso ?: ""}"
                 } else {
-                    "IN PROGRESS • ${session.difficulty.label.uppercase(Locale.US)}"
+                    "${session.difficulty.label} game in progress"
                 }
                 Text(
                     text = label,
@@ -332,7 +332,7 @@ private fun ResumeTicketCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "RESUME BOARD",
+                text = "Continue",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.background
             )
@@ -357,7 +357,7 @@ private fun DailyChallengeTicket(
     val formattedDate = runCatching {
         LocalDate.parse(todayIso)
             .format(DateTimeFormatter.ofPattern("dd MMM", Locale.US))
-            .uppercase(Locale.US)
+            
     }.getOrDefault(todayIso)
 
     val shape = RoundedCornerShape(6.dp)
@@ -382,14 +382,14 @@ private fun DailyChallengeTicket(
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "DAILY PUZZLE • $formattedDate",
+                        text = "Daily puzzle · $formattedDate",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     if (dailyStreak > 0) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "${dailyStreak}D STREAK",
+                            text = "${dailyStreak}-day streak",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -397,14 +397,14 @@ private fun DailyChallengeTicket(
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = if (isCompleted) "Completed today — tap to replay" else "Deterministic daily seed • Medium",
+                    text = if (isCompleted) "Solved. Tap to play it again." else "Medium · same puzzle for everyone today",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Text(
-                text = if (isCompleted) "DONE ✓" else "PLAY →",
+                text = if (isCompleted) "Done" else "Play",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -446,11 +446,11 @@ private fun StatsLedgerStrip(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .clickable(onClick = onClick)
     ) {
-        LedgerMetricCell("SOLVED", totalWon.toString(), Modifier.weight(1f))
+        LedgerMetricCell("Solved", totalWon.toString(), Modifier.weight(1f))
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        LedgerMetricCell("WIN RATE", "$winRatePercent%", Modifier.weight(1f))
+        LedgerMetricCell("Win rate", "$winRatePercent%", Modifier.weight(1f))
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        LedgerMetricCell("STREAK", currentStreak.toString(), Modifier.weight(1f))
+        LedgerMetricCell("Streak", currentStreak.toString(), Modifier.weight(1f))
     }
 }
 
@@ -488,7 +488,7 @@ private fun DifficultyLedgerSection(
     val tableShape = RoundedCornerShape(6.dp)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            text = "SELECT DIFFICULTY",
+            text = "Difficulty",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -529,7 +529,7 @@ private fun DifficultyLedgerSection(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = difficulty.label.uppercase(Locale.US),
+                            text = difficulty.label,
                             style = MaterialTheme.typography.labelLarge,
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.onPrimaryContainer
@@ -544,12 +544,12 @@ private fun DifficultyLedgerSection(
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            text = "${difficulty.minClues}–${difficulty.maxClues} CLUES",
+                            text = "${difficulty.minClues}–${difficulty.maxClues} clues",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = bestTime?.let { "BEST ${formatDurationSeconds(it)}" } ?: "—",
+                            text = bestTime?.let { "Best ${formatDurationSeconds(it)}" } ?: "—",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.primary
@@ -577,7 +577,7 @@ private fun DifficultyLedgerSection(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "START ${selectedDifficulty.label.uppercase(Locale.US)} PUZZLE",
+                text = "Start ${selectedDifficulty.label.lowercase(Locale.US)} game",
                 style = MaterialTheme.typography.labelLarge
             )
         }

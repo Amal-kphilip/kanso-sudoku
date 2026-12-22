@@ -11,31 +11,31 @@ enum class Difficulty(
 ) {
     EASY(
         label = "Easy",
-        subtitle = "Gentle singles & clear sightlines",
+        subtitle = "Mostly single candidates",
         minClues = 40,
         maxClues = 44
     ),
     MEDIUM(
         label = "Medium",
-        subtitle = "Balanced flow & hidden singles",
+        subtitle = "Hidden singles",
         minClues = 34,
         maxClues = 37
     ),
     HARD(
         label = "Hard",
-        subtitle = "Box-line intersections & pairs",
+        subtitle = "Pointing pairs and box/line tricks",
         minClues = 29,
         maxClues = 32
     ),
     EXPERT(
         label = "Expert",
-        subtitle = "Sparse clues & layered elimination",
+        subtitle = "Few clues, layered logic",
         minClues = 25,
         maxClues = 28
     ),
     MASTER(
         label = "Master",
-        subtitle = "Minimalist precision & deep logic",
+        subtitle = "Fewest clues, hardest logic",
         minClues = 22,
         maxClues = 25
     );

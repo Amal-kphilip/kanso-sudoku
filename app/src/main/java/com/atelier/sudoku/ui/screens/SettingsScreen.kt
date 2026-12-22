@@ -82,7 +82,7 @@ fun SettingsScreen(
                     )
                 }
                 Text(
-                    text = "SETTINGS",
+                    text = "Settings",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -135,7 +135,7 @@ fun SettingsContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // 1. Theme Palette Table
-        SectionLabel("PALETTE")
+        SectionLabel("Palette")
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -178,7 +178,7 @@ fun SettingsContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = cfg.label.uppercase(Locale.US),
+                            text = cfg.label,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (active) {
                                 MaterialTheme.colorScheme.surface
@@ -195,7 +195,7 @@ fun SettingsContent(
         }
 
         // 2. Sound & Haptics
-        SectionLabel("FEEDBACK")
+        SectionLabel("Feedback")
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -209,7 +209,7 @@ fun SettingsContent(
         }
 
         // 3. Rules & Assist
-        SectionLabel("RULES & INPUT")
+        SectionLabel("Rules & input")
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -225,7 +225,7 @@ fun SettingsContent(
         }
 
         // 4. Board Highlighting
-        SectionLabel("BOARD HIGHLIGHTS")
+        SectionLabel("Board highlights")
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -310,7 +310,7 @@ private fun ThemeTableRow(
 
         if (selected) {
             Text(
-                text = "ACTIVE",
+                text = "Selected",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )

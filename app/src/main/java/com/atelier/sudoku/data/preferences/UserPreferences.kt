@@ -1,10 +1,10 @@
 package com.atelier.sudoku.data.preferences
 
 enum class EditorialTheme(val displayName: String, val description: String) {
-    WARM_PAPER("Warm Paper", "Archival cream & espresso ink"),
-    SLATE_INK("Slate Ink", "Architectural mineral & indigo"),
-    OLED_NIGHT("OLED Night", "True black & soft ivory"),
-    DYNAMIC_COLOR("Material You", "Wallpaper-derived dynamic palette")
+    WARM_PAPER("Warm Paper", "Cream paper, dark brown ink"),
+    SLATE_INK("Slate Ink", "Cool grey with indigo"),
+    OLED_NIGHT("OLED Night", "Pure black for OLED screens"),
+    DYNAMIC_COLOR("Material You", "Colors taken from your wallpaper")
 }
 
 enum class ThemeDarkConfig(val label: String) {

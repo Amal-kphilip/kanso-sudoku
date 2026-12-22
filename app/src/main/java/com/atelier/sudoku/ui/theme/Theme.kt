@@ -1,5 +1,7 @@
 package com.atelier.sudoku.ui.theme
 
+import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -7,6 +9,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import com.atelier.sudoku.data.preferences.EditorialTheme
 import com.atelier.sudoku.data.preferences.ThemeDarkConfig
@@ -51,6 +55,14 @@ fun KansoSudokuTheme(
                 else SlateInkLightScheme to SlateInkLightBoardColors
             }
         }
+    }
+
+    // Keep the native window background identical to the active palette so nothing white can
+    // ever show through during transitions, rotations or system-bar changes.
+    SideEffect {
+        (context as? Activity)?.window?.setBackgroundDrawable(
+            ColorDrawable(colorScheme.background.toArgb())
+        )
     }
 
     CompositionLocalProvider(LocalSudokuBoardColors provides boardColors) {

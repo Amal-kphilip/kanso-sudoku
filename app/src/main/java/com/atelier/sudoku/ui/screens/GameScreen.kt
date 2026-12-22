@@ -115,9 +115,10 @@ fun GameScreen(
     modifier: Modifier = Modifier
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentState by androidx.compose.runtime.rememberUpdatedState(state)
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE && !state.isLoading && state.completionSummary == null) {
+            if (event == Lifecycle.Event.ON_PAUSE && !currentState.isLoading && currentState.completionSummary == null) {
                 onSetPaused(true)
             }
         }
@@ -153,9 +154,9 @@ fun GameScreen(
                 // 1. Crisp Architectural Header Bar
                 GameTopBar(
                     title = if (state.isDailyChallenge) {
-                        "DAILY • ${state.dailyDateIso ?: ""}"
+                        "Daily · ${state.dailyDateIso ?: ""}"
                     } else {
-                        state.difficulty.label.uppercase(Locale.US)
+                        state.difficulty.label
                     },
                     mistakes = state.mistakes,
                     mistakeLimitEnabled = state.preferences.mistakeLimitEnabled,
@@ -325,11 +326,11 @@ private fun GameTopBar(
             )
             Spacer(modifier = Modifier.width(10.dp))
             val errLabel = if (mistakeLimitEnabled) {
-                "ERR $mistakes/$maxMistakes"
+                "Mistakes $mistakes/$maxMistakes"
             } else if (mistakes > 0) {
-                "ERR $mistakes"
+                "Mistakes $mistakes"
             } else {
-                "CLEAN"
+                "No mistakes"
             }
             val isDanger = mistakeLimitEnabled && mistakes >= maxMistakes - 1 && mistakes > 0
             Text(
@@ -399,7 +400,7 @@ private fun SmartHintBanner(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = hint.technique.displayName.uppercase(Locale.US),
+                text = hint.technique.displayName,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -422,9 +423,9 @@ private fun SmartHintBanner(
         Spacer(modifier = Modifier.height(8.dp))
 
         val actionLabel = when (val act = hint.action) {
-            is HintAction.PlaceDigit -> "PLACE ${act.digit} AT ${act.target.label}"
-            is HintAction.ClearMistake -> "CLEAR ${act.target.label}"
-            is HintAction.EliminateNotes -> "PRUNE CANDIDATE ${act.focusDigit}"
+            is HintAction.PlaceDigit -> "Place ${act.digit} at ${act.target.label}"
+            is HintAction.ClearMistake -> "Clear ${act.target.label}"
+            is HintAction.EliminateNotes -> "Remove candidate ${act.focusDigit}"
         }
 
         Row(
@@ -470,7 +471,7 @@ private fun SegmentedToolStrip(
     ) {
         ToolSegment(
             icon = Icons.AutoMirrored.Rounded.Undo,
-            label = if (undoDepth > 0) "UNDO ($undoDepth)" else "UNDO",
+            label = if (undoDepth > 0) "Undo ($undoDepth)" else "Undo",
             enabled = canUndo,
             active = false,
             onClick = onUndo,
@@ -479,7 +480,7 @@ private fun SegmentedToolStrip(
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ToolSegment(
             icon = Icons.Rounded.Edit,
-            label = if (isNotesMode) "NOTES • ON" else "NOTES",
+            label = if (isNotesMode) "Notes on" else "Notes",
             enabled = !isPaused,
             active = isNotesMode,
             onClick = onToggleNotes,
@@ -488,7 +489,7 @@ private fun SegmentedToolStrip(
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ToolSegment(
             icon = Icons.Rounded.Lock,
-            label = if (inputMode == InputMode.DIGIT_FIRST) "LOCK • ON" else "LOCK",
+            label = if (inputMode == InputMode.DIGIT_FIRST) "Digit first: on" else "Digit first",
             enabled = !isPaused,
             active = inputMode == InputMode.DIGIT_FIRST,
             onClick = onToggleInputMode,
@@ -497,7 +498,7 @@ private fun SegmentedToolStrip(
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ToolSegment(
             icon = Icons.Rounded.Lightbulb,
-            label = if (hasActiveHint) "APPLY" else "HINT",
+            label = if (hasActiveHint) "Apply" else "Hint",
             enabled = !isPaused,
             active = hasActiveHint,
             onClick = onHint,
@@ -754,7 +755,7 @@ private fun CalmFinishSheetContent(
     ) {
         if (summary.won) {
             Text(
-                text = if (summary.isDailyChallenge) "DAILY CHALLENGE" else summary.difficulty.label.uppercase(Locale.US),
+                text = if (summary.isDailyChallenge) "Daily puzzle" else summary.difficulty.label,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -765,13 +766,13 @@ private fun CalmFinishSheetContent(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
-                    text = "Solved.",
+                    text = "Solved",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (summary.isNewBestTime) {
                     Text(
-                        text = "NEW RECORD",
+                        text = "Personal best",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier
@@ -788,11 +789,11 @@ private fun CalmFinishSheetContent(
                     .height(IntrinsicSize.Min)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
             ) {
-                FinishLedgerCell("TIME", formatDurationSeconds(summary.elapsedSeconds), Modifier.weight(1f))
+                FinishLedgerCell("Time", formatDurationSeconds(summary.elapsedSeconds), Modifier.weight(1f))
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                FinishLedgerCell("MISTAKES", summary.mistakes.toString(), Modifier.weight(1f))
+                FinishLedgerCell("Mistakes", summary.mistakes.toString(), Modifier.weight(1f))
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                FinishLedgerCell("HINTS", summary.hintsUsed.toString(), Modifier.weight(1f))
+                FinishLedgerCell("Hints", summary.hintsUsed.toString(), Modifier.weight(1f))
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -807,7 +808,7 @@ private fun CalmFinishSheetContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "NEW ${summary.difficulty.label.uppercase(Locale.US)} PUZZLE",
+                    text = "New ${summary.difficulty.label.lowercase(Locale.US)} game",
                     style = MaterialTheme.typography.labelLarge
                 )
             }
@@ -817,19 +818,19 @@ private fun CalmFinishSheetContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "RETURN TO LOBBY",
+                    text = "Back to home",
                     style = MaterialTheme.typography.labelMedium
                 )
             }
         } else {
             Text(
-                text = "3 MISTAKES REACHED",
+                text = "Three mistakes",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.error
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Continue this board without a mistake cap, or start a fresh puzzle.",
+                text = "Keep playing without a limit, or start a new game.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -840,7 +841,7 @@ private fun CalmFinishSheetContent(
                 contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("CONTINUE BOARD", style = MaterialTheme.typography.labelLarge)
+                Text("Keep playing", style = MaterialTheme.typography.labelLarge)
             }
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
@@ -849,13 +850,13 @@ private fun CalmFinishSheetContent(
                 contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("NEW PUZZLE", style = MaterialTheme.typography.labelLarge)
+                Text("New game", style = MaterialTheme.typography.labelLarge)
             }
             TextButton(
                 onClick = onReturnHome,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("LOBBY", style = MaterialTheme.typography.labelMedium)
+                Text("Home", style = MaterialTheme.typography.labelMedium)
             }
         }
         Spacer(modifier = Modifier.height(12.dp))

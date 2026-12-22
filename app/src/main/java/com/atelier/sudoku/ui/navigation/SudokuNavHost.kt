@@ -1,11 +1,12 @@
 package com.atelier.sudoku.ui.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,33 +57,11 @@ fun SudokuNavHost(
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
-        modifier = modifier,
-        enterTransition = {
-            slideIntoContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                animationSpec = tween(320, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(260))
-        },
-        exitTransition = {
-            slideOutOfContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                targetOffset = { it / 4 },
-                animationSpec = tween(320, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(220))
-        },
-        popEnterTransition = {
-            slideIntoContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.End,
-                initialOffset = { it / 4 },
-                animationSpec = tween(300, easing = FastOutSlowInEasing)
-            ) + fadeIn(animationSpec = tween(240))
-        },
-        popExitTransition = {
-            slideOutOfContainer(
-                towards = AnimatedContentTransitionScope.SlideDirection.End,
-                animationSpec = tween(300, easing = FastOutSlowInEasing)
-            ) + fadeOut(animationSpec = tween(220))
-        }
+        modifier = modifier.background(MaterialTheme.colorScheme.background),
+        enterTransition = { fadeIn(animationSpec = tween(180, delayMillis = 40, easing = FastOutSlowInEasing)) },
+        exitTransition = { fadeOut(animationSpec = tween(120, easing = FastOutSlowInEasing)) },
+        popEnterTransition = { fadeIn(animationSpec = tween(180, delayMillis = 40, easing = FastOutSlowInEasing)) },
+        popExitTransition = { fadeOut(animationSpec = tween(120, easing = FastOutSlowInEasing)) }
     ) {
         composable(Routes.HOME) {
             val homeViewModel: HomeViewModel = viewModel(

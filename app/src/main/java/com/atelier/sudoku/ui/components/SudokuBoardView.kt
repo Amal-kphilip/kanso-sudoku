@@ -303,13 +303,13 @@ fun SudokuBoardView(
                     modifier = Modifier.padding(24.dp)
                 ) {
                     Text(
-                        text = "PAUSED",
+                        text = "Paused",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Board Hidden",
+                        text = "The board is hidden while paused",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -323,7 +323,7 @@ fun SudokuBoardView(
                         )
                     ) {
                         Text(
-                            text = "RESUME",
+                            text = "Resume",
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                         )

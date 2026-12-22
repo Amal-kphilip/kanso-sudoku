@@ -89,7 +89,7 @@ fun StatsScreen(
                     )
                 }
                 Text(
-                    text = "STATISTICS",
+                    text = "Statistics",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -117,9 +117,9 @@ fun StatsScreen(
                             .fillMaxWidth()
                             .height(IntrinsicSize.Min)
                     ) {
-                        StatsCell("WON / PLAYED", "${overview.totalWon}/${overview.totalPlayed}", null, Modifier.weight(1f))
+                        StatsCell("Won / played", "${overview.totalWon}/${overview.totalPlayed}", null, Modifier.weight(1f))
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        StatsCell("WIN RATE", "${overview.overallWinRatePercent}%", null, Modifier.weight(1f))
+                        StatsCell("Win rate", "${overview.overallWinRatePercent}%", null, Modifier.weight(1f))
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(
@@ -127,15 +127,15 @@ fun StatsScreen(
                             .fillMaxWidth()
                             .height(IntrinsicSize.Min)
                     ) {
-                        StatsCell("WIN STREAK", "${overview.currentWinStreak}", "BEST ${overview.bestWinStreak}", Modifier.weight(1f))
+                        StatsCell("Win streak", "${overview.currentWinStreak}", "Best ${overview.bestWinStreak}", Modifier.weight(1f))
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        StatsCell("DAILY STREAK", "${overview.currentDailyStreak}", "BEST ${overview.bestDailyStreak}", Modifier.weight(1f))
+                        StatsCell("Daily streak", "${overview.currentDailyStreak}", "Best ${overview.bestDailyStreak}", Modifier.weight(1f))
                     }
                 }
 
                 // 2. Segmented Tier Breakdown
                 Text(
-                    text = "DIFFICULTY BREAKDOWN",
+                    text = "By difficulty",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -162,7 +162,7 @@ fun StatsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = diff.label.take(3).uppercase(Locale.US),
+                                text = diff.label.take(3),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.surface
@@ -189,7 +189,7 @@ fun StatsScreen(
 
                 // 5. Monthly Calendar
                 Text(
-                    text = "DAILY CHALLENGE ARCHIVE",
+                    text = "Daily puzzles",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -257,11 +257,11 @@ private fun DifficultyDetailLedger(stats: DifficultyStats) {
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
         ) {
-            MiniStatCell("BEST TIME", stats.bestTimeSeconds?.let { formatDurationSeconds(it) } ?: "—", Modifier.weight(1f))
+            MiniStatCell("Best time", stats.bestTimeSeconds?.let { formatDurationSeconds(it) } ?: "—", Modifier.weight(1f))
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MiniStatCell("AVG TIME", stats.averageTimeSeconds?.let { formatDurationSeconds(it) } ?: "—", Modifier.weight(1f))
+            MiniStatCell("Avg time", stats.averageTimeSeconds?.let { formatDurationSeconds(it) } ?: "—", Modifier.weight(1f))
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MiniStatCell("CLEAN WINS", stats.flawlessWins.toString(), Modifier.weight(1f))
+            MiniStatCell("Clean wins", stats.flawlessWins.toString(), Modifier.weight(1f))
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
@@ -269,11 +269,11 @@ private fun DifficultyDetailLedger(stats: DifficultyStats) {
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
         ) {
-            MiniStatCell("PLAYED", stats.gamesPlayed.toString(), Modifier.weight(1f))
+            MiniStatCell("Played", stats.gamesPlayed.toString(), Modifier.weight(1f))
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MiniStatCell("WON", stats.gamesWon.toString(), Modifier.weight(1f))
+            MiniStatCell("Won", stats.gamesWon.toString(), Modifier.weight(1f))
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MiniStatCell("RATE", "${stats.winRatePercent}%", Modifier.weight(1f))
+            MiniStatCell("Rate", "${stats.winRatePercent}%", Modifier.weight(1f))
         }
     }
 }
@@ -311,7 +311,7 @@ private fun WinRateBarChartCard(perDifficulty: List<DifficultyStats>) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "WIN RATE BY TIER",
+            text = "Win rate",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -328,7 +328,7 @@ private fun WinRateBarChartCard(perDifficulty: List<DifficultyStats>) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = item.difficulty.label.uppercase(Locale.US),
+                        text = item.difficulty.label,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -378,12 +378,12 @@ private fun RecentTimesTrendCard(timesSeconds: List<Long>) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "RECENT SOLVE PACE",
+                text = "Recent solve times",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "LAST ${formatDurationSeconds(timesSeconds.last())}",
+                text = "Latest ${formatDurationSeconds(timesSeconds.last())}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )

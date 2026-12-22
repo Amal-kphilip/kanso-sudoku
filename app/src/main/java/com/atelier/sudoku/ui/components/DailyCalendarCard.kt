@@ -46,7 +46,7 @@ fun DailyCalendarCard(
     onSelectDate: ((LocalDate) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val monthTitle = "${yearMonth.month.getDisplayName(TextStyle.FULL, Locale.US).uppercase(Locale.US)} ${yearMonth.year}"
+    val monthTitle = "${yearMonth.month.getDisplayName(TextStyle.FULL, Locale.US)} ${yearMonth.year}"
     val firstOfMonth = yearMonth.atDay(1)
     val leadingEmptySlots = firstOfMonth.dayOfWeek.value % 7
     val daysInMonth = yearMonth.lengthOfMonth()
@@ -90,9 +90,9 @@ fun DailyCalendarCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 val meta = buildString {
-                    append("$completedInThisMonth/$daysInMonth SOLVED")
+                    append("$completedInThisMonth/$daysInMonth solved")
                     if (currentDailyStreak > 0) {
-                        append(" • ${currentDailyStreak}D STREAK")
+                        append(" • ${currentDailyStreak}d streak")
                     }
                 }
                 Text(
@@ -118,7 +118,7 @@ fun DailyCalendarCard(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(modifier = Modifier.height(10.dp))
 
-        val weekdays = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+        val weekdays = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
         Row(modifier = Modifier.fillMaxWidth()) {
             for (dayLabel in weekdays) {
                 Text(
