@@ -6,6 +6,8 @@ keystore/
 *.jks
 *.keystore
 *.apk
+!dist/
+!dist/KansoSudoku-v1.0.0.apk
 *.aab
 .idea/
 *.iml
