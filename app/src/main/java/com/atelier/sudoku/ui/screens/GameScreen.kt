@@ -1,6 +1,7 @@
 package com.atelier.sudoku.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -25,8 +26,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -39,36 +42,33 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,7 +82,17 @@ import com.atelier.sudoku.domain.model.CellPosition
 import com.atelier.sudoku.domain.model.SudokuBoard
 import com.atelier.sudoku.ui.components.SudokuBoardView
 import com.atelier.sudoku.ui.preview.PreviewSampleData
+import com.atelier.sudoku.ui.theme.GlassCard
+import com.atelier.sudoku.ui.theme.GlassIconButton
+import com.atelier.sudoku.ui.theme.GlassMotion
+import com.atelier.sudoku.ui.theme.GlassPrimaryButton
+import com.atelier.sudoku.ui.theme.GlassSecondaryButton
+import com.atelier.sudoku.ui.theme.GlassSheetContainer
+import com.atelier.sudoku.ui.theme.KansoFontFamily
 import com.atelier.sudoku.ui.theme.KansoSudokuTheme
+import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
+import com.atelier.sudoku.ui.theme.LocalGlassPalette
+import com.atelier.sudoku.ui.theme.liquidGlassSurface
 import com.atelier.sudoku.ui.util.formatDurationSeconds
 import com.atelier.sudoku.ui.viewmodel.GameCompletionSummary
 import com.atelier.sudoku.ui.viewmodel.GameUiState
@@ -90,6 +100,7 @@ import com.atelier.sudoku.ui.viewmodel.InputMode
 import java.util.Locale
 
 private val KeypadNumeralStyle = TextStyle(
+    fontFamily = KansoFontFamily,
     fontFeatureSettings = "tnum",
     platformStyle = PlatformTextStyle(includeFontPadding = false)
 )
@@ -115,7 +126,7 @@ fun GameScreen(
     modifier: Modifier = Modifier
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
-    val currentState by androidx.compose.runtime.rememberUpdatedState(state)
+    val currentState by rememberUpdatedState(state)
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE && !currentState.isLoading && currentState.completionSummary == null) {
@@ -127,32 +138,46 @@ fun GameScreen(
     }
 
     var showInlineSettings by remember { mutableStateOf(false) }
+    val glass = LocalGlassPalette.current
+    val hasSheetOpen = showInlineSettings || state.completionSummary != null
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
+    LiquidGlassBackdrop(
+        modifier = modifier,
+        blurOverlayActive = hasSheetOpen,
+        blurRadius = 18.dp
+    ) {
         if (state.isLoading || state.board == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(
-                    color = MaterialTheme.colorScheme.onBackground,
-                    strokeWidth = 2.5.dp
-                )
+                GlassCard(
+                    cornerRadius = 24.dp,
+                    elevated = true,
+                    contentPadding = PaddingValues(24.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // 1. Crisp Architectural Header Bar
-                GameTopBar(
+                // 1. Floating Liquid Glass Top Bar
+                GameFloatingTopBar(
                     title = if (state.isDailyChallenge) {
                         "Daily · ${state.dailyDateIso ?: ""}"
                     } else {
@@ -166,121 +191,122 @@ fun GameScreen(
                     isPaused = state.isPaused,
                     onBack = onBack,
                     onTogglePause = { onSetPaused(!state.isPaused) },
-                    onOpenSettings = { showInlineSettings = true }
+                    onOpenSettings = { showInlineSettings = true },
+                    modifier = Modifier
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
                 )
 
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                // 2. Hero 1:1 Liquid Glass Sudoku Board (zero per-cell RenderEffects)
+                Box(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .widthIn(max = 500.dp)
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SudokuBoardView(
+                        board = state.board,
+                        selectedCell = state.selectedCell,
+                        highlightedDigit = state.highlightedDigit,
+                        preferences = state.preferences,
+                        isPaused = state.isPaused,
+                        activeHint = state.activeHint,
+                        popSignal = state.popSignal,
+                        shakeSignal = state.shakeSignal,
+                        completionWave = state.completionWave,
+                        onCellClick = onCellClick,
+                        onResumeFromPause = { onSetPaused(false) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
-                // 2. Main Play Area: Near-Full-Bleed 9x9 Board + Large 5x2 Keypad
+                // 3. Floating Bottom Instrument Deck (Smart Hint + Floating Glass Toolbar + 5x2 Keypad)
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
+                        .widthIn(max = 500.dp)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Near-edge-to-edge 1:1 Sudoku Grid
-                    Box(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .widthIn(max = 500.dp)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
+                    AnimatedVisibility(
+                        visible = state.activeHint != null && !state.isPaused,
+                        enter = fadeIn() + expandVertically(animationSpec = GlassMotion.sheetSpring()),
+                        exit = fadeOut() + shrinkVertically(animationSpec = GlassMotion.sheetSpring())
                     ) {
-                        SudokuBoardView(
-                            board = state.board,
-                            selectedCell = state.selectedCell,
-                            highlightedDigit = state.highlightedDigit,
-                            preferences = state.preferences,
-                            isPaused = state.isPaused,
-                            activeHint = state.activeHint,
-                            popSignal = state.popSignal,
-                            shakeSignal = state.shakeSignal,
-                            completionWave = state.completionWave,
-                            onCellClick = onCellClick,
-                            onResumeFromPause = { onSetPaused(false) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    // Bottom Instrument Deck (Smart Hint Banner + Segmented Tools + 5x2 Large Keypad)
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = 500.dp)
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AnimatedVisibility(
-                            visible = state.activeHint != null && !state.isPaused,
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically()
-                        ) {
-                            state.activeHint?.let { hint ->
-                                SmartHintBanner(
-                                    hint = hint,
-                                    onDismiss = onDismissHint,
-                                    onApply = { onApplyHint(hint) }
-                                )
-                            }
+                        state.activeHint?.let { hint ->
+                            SmartHintGlassBanner(
+                                hint = hint,
+                                onDismiss = onDismissHint,
+                                onApply = { onApplyHint(hint) }
+                            )
                         }
-
-                        SegmentedToolStrip(
-                            canUndo = state.canUndo,
-                            undoDepth = state.undoDepth,
-                            isNotesMode = state.isNotesMode,
-                            inputMode = state.inputMode,
-                            hasActiveHint = state.activeHint != null,
-                            isPaused = state.isPaused,
-                            onUndo = onUndo,
-                            onToggleNotes = onToggleNotes,
-                            onToggleInputMode = onToggleInputMode,
-                            onHint = onHint
-                        )
-
-                        LargeTwoRowKeypad(
-                            board = state.board,
-                            inputMode = state.inputMode,
-                            lockedDigit = state.lockedDigit,
-                            isNotesMode = state.isNotesMode,
-                            dimCompletedDigits = state.preferences.dimCompletedDigits,
-                            enabled = !state.isPaused && state.completionSummary == null,
-                            onDigitClick = onDigitClick,
-                            onEraseClick = onErase
-                        )
                     }
+
+                    FloatingGlassToolDock(
+                        canUndo = state.canUndo,
+                        undoDepth = state.undoDepth,
+                        isNotesMode = state.isNotesMode,
+                        inputMode = state.inputMode,
+                        hasActiveHint = state.activeHint != null,
+                        isPaused = state.isPaused,
+                        onUndo = onUndo,
+                        onToggleNotes = onToggleNotes,
+                        onToggleInputMode = onToggleInputMode,
+                        onHint = onHint
+                    )
+
+                    LiquidGlassKeypad(
+                        board = state.board,
+                        inputMode = state.inputMode,
+                        lockedDigit = state.lockedDigit,
+                        isNotesMode = state.isNotesMode,
+                        dimCompletedDigits = state.preferences.dimCompletedDigits,
+                        enabled = !state.isPaused && state.completionSummary == null,
+                        onDigitClick = onDigitClick,
+                        onEraseClick = onErase
+                    )
                 }
             }
         }
+    }
 
-        if (showInlineSettings && settingsSheetContent != null) {
-            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            ModalBottomSheet(
-                onDismissRequest = { showInlineSettings = false },
-                sheetState = sheetState,
-                containerColor = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-            ) {
-                Box(modifier = Modifier.navigationBarsPadding()) {
-                    settingsSheetContent()
-                }
+    if (showInlineSettings && settingsSheetContent != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showInlineSettings = false },
+            sheetState = sheetState,
+            containerColor = Color.Transparent,
+            scrimColor = glass.sheetScrim,
+            dragHandle = null
+        ) {
+            GlassSheetContainer {
+                Text(
+                    text = "Settings",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 4.dp)
+                )
+                settingsSheetContent()
             }
         }
+    }
 
-        state.completionSummary?.let { summary ->
-            val finishSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            ModalBottomSheet(
-                onDismissRequest = {
-                    if (summary.won) onBack()
-                },
-                sheetState = finishSheetState,
-                containerColor = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-            ) {
-                CalmFinishSheetContent(
+    state.completionSummary?.let { summary ->
+        val finishSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = {
+                if (summary.won) onBack()
+            },
+            sheetState = finishSheetState,
+            containerColor = Color.Transparent,
+            scrimColor = glass.sheetScrim,
+            dragHandle = null
+        ) {
+            GlassSheetContainer {
+                CalmFinishGlassSheetContent(
                     summary = summary,
                     onPlayAnother = onNewPuzzle,
                     onReturnHome = onBack,
@@ -292,7 +318,7 @@ fun GameScreen(
 }
 
 @Composable
-private fun GameTopBar(
+private fun GameFloatingTopBar(
     title: String,
     mistakes: Int,
     mistakeLimitEnabled: Boolean,
@@ -302,145 +328,219 @@ private fun GameTopBar(
     isPaused: Boolean,
     onBack: () -> Unit,
     onTogglePause: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val glass = LocalGlassPalette.current
+    val isDanger = mistakeLimitEnabled && mistakes >= maxMistakes - 1 && mistakes > 0
+    val errLabel = when {
+        mistakeLimitEnabled -> "$mistakes/$maxMistakes err"
+        mistakes > 0 -> "$mistakes err"
+        else -> "Clean"
+    }
+
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(50.dp)
-            .padding(horizontal = 4.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back"
+        GlassIconButton(
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = "Back",
+            onClick = onBack,
+            size = 42.dp,
+            iconSize = 20.dp
+        )
+
+        // Center Floating Glass Status Capsule
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(42.dp)
+                .liquidGlassSurface(
+                    glass = glass,
+                    shape = CircleShape,
+                    elevated = true,
+                    shadowElevation = 6.dp
+                )
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = errLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isDanger) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (isDanger) MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                        )
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            val errLabel = if (mistakeLimitEnabled) {
-                "Mistakes $mistakes/$maxMistakes"
-            } else if (mistakes > 0) {
-                "Mistakes $mistakes"
-            } else {
-                "No mistakes"
-            }
-            val isDanger = mistakeLimitEnabled && mistakes >= maxMistakes - 1 && mistakes > 0
-            Text(
-                text = errLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isDanger) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier
-                    .border(
-                        width = 1.dp,
-                        color = if (isDanger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant,
-                        shape = RoundedCornerShape(4.dp)
-                    )
-                    .padding(horizontal = 6.dp, vertical = 3.dp)
-            )
-        }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
             if (showTimer) {
                 Text(
                     text = formatDurationSeconds(elapsedSeconds),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(end = 4.dp)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            IconButton(onClick = onTogglePause) {
-                Icon(
-                    imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                    contentDescription = if (isPaused) "Resume" else "Pause",
-                    modifier = Modifier.size(21.dp)
+        }
+
+        // Right Floating Pause + Settings Capsule
+        Row(
+            modifier = Modifier
+                .height(42.dp)
+                .liquidGlassSurface(
+                    glass = glass,
+                    shape = CircleShape,
+                    elevated = true,
+                    shadowElevation = 6.dp
                 )
-            }
-            IconButton(onClick = onOpenSettings) {
-                Icon(
-                    imageVector = Icons.Rounded.Tune,
-                    contentDescription = "Settings",
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+                .padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            SmallCapsuleIcon(
+                icon = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                contentDescription = if (isPaused) "Resume" else "Pause",
+                onClick = onTogglePause
+            )
+            SmallCapsuleIcon(
+                icon = Icons.Rounded.Tune,
+                contentDescription = "Settings",
+                onClick = onOpenSettings
+            )
         }
     }
 }
 
 @Composable
-private fun SmartHintBanner(
+private fun SmallCapsuleIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1f,
+        animationSpec = GlassMotion.pressSpring(),
+        label = "capsule_icon_scale"
+    )
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+@Composable
+private fun SmartHintGlassBanner(
     hint: SudokuHint,
     onDismiss: () -> Unit,
     onApply: () -> Unit
 ) {
-    val shape = RoundedCornerShape(6.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
-            .padding(12.dp)
+    val glass = LocalGlassPalette.current
+    GlassCard(
+        cornerRadius = 22.dp,
+        elevated = true,
+        withFrostLayer = true,
+        shadowElevation = 10.dp,
+        contentPadding = PaddingValues(14.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = hint.technique.displayName,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = "Dismiss hint",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(18.dp)
-                    .clickable(onClick = onDismiss)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = hint.explanation,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        val actionLabel = when (val act = hint.action) {
-            is HintAction.PlaceDigit -> "Place ${act.digit} at ${act.target.label}"
-            is HintAction.ClearMistake -> "Clear ${act.target.label}"
-            is HintAction.EliminateNotes -> "Remove candidate ${act.focusDigit}"
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            Button(
-                onClick = onApply,
-                shape = RoundedCornerShape(4.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                modifier = Modifier.height(32.dp)
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
+                    text = hint.technique.displayName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (glass.isDark) Color.White.copy(alpha = 0.10f)
+                            else Color.Black.copy(alpha = 0.06f)
+                        )
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Dismiss hint",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = hint.explanation,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val actionLabel = when (val act = hint.action) {
+                is HintAction.PlaceDigit -> "Place ${act.digit} at ${act.target.label}"
+                is HintAction.ClearMistake -> "Clear ${act.target.label}"
+                is HintAction.EliminateNotes -> "Remove candidate ${act.focusDigit}"
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                GlassPrimaryButton(
                     text = actionLabel,
-                    style = MaterialTheme.typography.labelSmall
+                    onClick = onApply,
+                    height = 36.dp
                 )
             }
         }
@@ -448,7 +548,7 @@ private fun SmartHintBanner(
 }
 
 @Composable
-private fun SegmentedToolStrip(
+private fun FloatingGlassToolDock(
     canUndo: Boolean,
     undoDepth: Int,
     isNotesMode: Boolean,
@@ -460,16 +560,23 @@ private fun SegmentedToolStrip(
     onToggleInputMode: () -> Unit,
     onHint: () -> Unit
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val glass = LocalGlassPalette.current
+    val dockShape = RoundedCornerShape(22.dp)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .liquidGlassSurface(
+                glass = glass,
+                shape = dockShape,
+                elevated = false,
+                shadowElevation = 8.dp
+            )
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        ToolSegment(
+        GlassToolButton(
             icon = Icons.AutoMirrored.Rounded.Undo,
             label = if (undoDepth > 0) "Undo ($undoDepth)" else "Undo",
             enabled = canUndo,
@@ -477,38 +584,35 @@ private fun SegmentedToolStrip(
             onClick = onUndo,
             modifier = Modifier.weight(1f)
         )
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ToolSegment(
+        GlassToolButton(
             icon = Icons.Rounded.Edit,
             label = if (isNotesMode) "Notes on" else "Notes",
             enabled = !isPaused,
             active = isNotesMode,
             onClick = onToggleNotes,
-            modifier = Modifier.weight(1.1f)
+            modifier = Modifier.weight(1.05f)
         )
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ToolSegment(
+        GlassToolButton(
             icon = Icons.Rounded.Lock,
-            label = if (inputMode == InputMode.DIGIT_FIRST) "Digit first: on" else "Digit first",
+            label = if (inputMode == InputMode.DIGIT_FIRST) "Lock on" else "Digit lock",
             enabled = !isPaused,
             active = inputMode == InputMode.DIGIT_FIRST,
             onClick = onToggleInputMode,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1.05f)
         )
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        ToolSegment(
+        GlassToolButton(
             icon = Icons.Rounded.Lightbulb,
             label = if (hasActiveHint) "Apply" else "Hint",
             enabled = !isPaused,
             active = hasActiveHint,
             onClick = onHint,
-            modifier = Modifier.weight(0.95f)
+            modifier = Modifier.weight(0.9f)
         )
     }
 }
 
 @Composable
-private fun ToolSegment(
+private fun GlassToolButton(
     icon: ImageVector,
     label: String,
     enabled: Boolean,
@@ -516,15 +620,42 @@ private fun ToolSegment(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface
-    val fg = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = GlassMotion.pressSpring(),
+        label = "tool_press_scale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = GlassMotion.colorSpring(),
+        label = "tool_bg_color"
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        animationSpec = GlassMotion.colorSpring(),
+        label = "tool_fg_color"
+    )
+
+    val pillShape = RoundedCornerShape(18.dp)
 
     Row(
         modifier = modifier
-            .height(42.dp)
-            .background(bg)
-            .clickable(enabled = enabled, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.35f)
+            .height(40.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .alpha(if (enabled) 1f else 0.34f)
+            .clip(pillShape)
+            .background(bgColor, pillShape)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -532,27 +663,27 @@ private fun ToolSegment(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = fg,
+            tint = fgColor,
             modifier = Modifier.size(15.dp)
         )
-        Spacer(modifier = Modifier.width(5.dp))
+        Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = fg,
-            maxLines = 1
+            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+            color = fgColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 /**
- * Ergonomic 5x2 large-target keypad:
- * Row 1: 1  2  3  4  5
- * Row 2: 6  7  8  9  ⌫ (Erase)
- * Every key exceeds 68dp x 54dp on standard phones with bold 27sp optical digits.
+ * Ergonomic 5x2 Liquid Glass keypad with large rounded touch targets, bold optical numerals,
+ * subtle remaining-count badges, and fluid spring press compression (zero per-key RenderEffect).
  */
 @Composable
-private fun LargeTwoRowKeypad(
+private fun LiquidGlassKeypad(
     board: SudokuBoard,
     inputMode: InputMode,
     lockedDigit: Int?,
@@ -564,15 +695,14 @@ private fun LargeTwoRowKeypad(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Row 1: Digits 1..5
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             for (digit in 1..5) {
-                LargeDigitKey(
+                LiquidDigitKey(
                     digit = digit,
                     remaining = board.remainingCountForDigit(digit),
                     isLocked = inputMode == InputMode.DIGIT_FIRST && lockedDigit == digit,
@@ -585,13 +715,12 @@ private fun LargeTwoRowKeypad(
             }
         }
 
-        // Row 2: Digits 6..9 + Erase key
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             for (digit in 6..9) {
-                LargeDigitKey(
+                LiquidDigitKey(
                     digit = digit,
                     remaining = board.remainingCountForDigit(digit),
                     isLocked = inputMode == InputMode.DIGIT_FIRST && lockedDigit == digit,
@@ -603,7 +732,7 @@ private fun LargeTwoRowKeypad(
                 )
             }
 
-            EraseKey(
+            LiquidEraseKey(
                 enabled = enabled,
                 onClick = onEraseClick,
                 modifier = Modifier.weight(1f)
@@ -613,7 +742,7 @@ private fun LargeTwoRowKeypad(
 }
 
 @Composable
-private fun LargeDigitKey(
+private fun LiquidDigitKey(
     digit: Int,
     remaining: Int,
     isLocked: Boolean,
@@ -623,44 +752,67 @@ private fun LargeDigitKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalGlassPalette.current
     val isCompleted = remaining == 0
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = GlassMotion.pressSpring(),
         label = "digit_key_scale"
     )
 
     val shouldDim = dimCompletedDigits && isCompleted && !isLocked
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(18.dp)
 
-    val containerColor = when {
-        isLocked -> MaterialTheme.colorScheme.primary
-        isNotesMode -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.surface
+    val contentColor = when {
+        isLocked -> MaterialTheme.colorScheme.onPrimary
+        isNotesMode -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
     }
-    val borderColor = when {
-        isLocked -> MaterialTheme.colorScheme.primary
-        isNotesMode -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.outlineVariant
-    }
-    val contentColor = if (isLocked) {
-        MaterialTheme.colorScheme.onPrimary
+
+    val keyModifier = if (isLocked) {
+        Modifier
+            .clip(shape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.96f),
+                        MaterialTheme.colorScheme.primary
+                    )
+                ),
+                shape = shape
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.65f),
+                        Color.White.copy(alpha = 0.15f),
+                        Color.White.copy(alpha = 0.30f)
+                    )
+                ),
+                shape = shape
+            )
     } else {
-        MaterialTheme.colorScheme.onSurface
+        Modifier.liquidGlassSurface(
+            glass = glass,
+            shape = shape,
+            elevated = !isNotesMode,
+            tint = if (isNotesMode) MaterialTheme.colorScheme.primary else null,
+            shadowElevation = if (glass.isDark) 6.dp else 4.dp
+        )
     }
 
     Box(
         modifier = modifier
-            .height(54.dp)
+            .height(56.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .alpha(if (shouldDim) 0.26f else if (!enabled) 0.4f else 1f)
-            .clip(shape)
-            .background(containerColor)
-            .border(1.dp, borderColor, shape)
+            .alpha(if (shouldDim) 0.24f else if (!enabled) 0.40f else 1f)
+            .then(keyModifier)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -668,7 +820,6 @@ private fun LargeDigitKey(
                 onClick = onClick
             )
     ) {
-        // Big optical center digit
         Text(
             text = digit.toString(),
             fontSize = 26.sp,
@@ -678,51 +829,55 @@ private fun LargeDigitKey(
             modifier = Modifier.align(Alignment.Center)
         )
 
-        // Subtle remaining count in top-right corner
         if (!isCompleted) {
             Text(
                 text = remaining.toString(),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isLocked) {
-                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 style = KeypadNumeralStyle,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 4.dp, end = 6.dp)
+                    .padding(top = 5.dp, end = 7.dp)
             )
         }
     }
 }
 
 @Composable
-private fun EraseKey(
+private fun LiquidEraseKey(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalGlassPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = GlassMotion.pressSpring(),
         label = "erase_key_scale"
     )
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(18.dp)
 
     Box(
         modifier = modifier
-            .height(54.dp)
+            .height(56.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .alpha(if (enabled) 1f else 0.40f)
+            .liquidGlassSurface(
+                glass = glass,
+                shape = shape,
+                elevated = false,
+                shadowElevation = if (glass.isDark) 6.dp else 4.dp
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -741,17 +896,18 @@ private fun EraseKey(
 }
 
 @Composable
-private fun CalmFinishSheetContent(
+private fun CalmFinishGlassSheetContent(
     summary: GameCompletionSummary,
     onPlayAnother: () -> Unit,
     onReturnHome: () -> Unit,
     onSecondChance: () -> Unit
 ) {
+    val glass = LocalGlassPalette.current
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(horizontal = 22.dp, vertical = 6.dp)
     ) {
         if (summary.won) {
             Text(
@@ -763,7 +919,7 @@ private fun CalmFinishSheetContent(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Solved",
@@ -773,45 +929,54 @@ private fun CalmFinishSheetContent(
                 if (summary.isNewBestTime) {
                     Text(
                         text = "Personal best",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
+            GlassCard(
+                cornerRadius = 20.dp,
+                elevated = false,
+                shadowElevation = 0.dp
             ) {
-                FinishLedgerCell("Time", formatDurationSeconds(summary.elapsedSeconds), Modifier.weight(1f))
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                FinishLedgerCell("Mistakes", summary.mistakes.toString(), Modifier.weight(1f))
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                FinishLedgerCell("Hints", summary.hintsUsed.toString(), Modifier.weight(1f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                ) {
+                    FinishGlassCell("Time", formatDurationSeconds(summary.elapsedSeconds), Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .padding(vertical = 12.dp)
+                            .width(0.75.dp)
+                            .fillMaxHeight()
+                            .background(glass.divider)
+                    )
+                    FinishGlassCell("Mistakes", summary.mistakes.toString(), Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .padding(vertical = 12.dp)
+                            .width(0.75.dp)
+                            .fillMaxHeight()
+                            .background(glass.divider)
+                    )
+                    FinishGlassCell("Hints", summary.hintsUsed.toString(), Modifier.weight(1f))
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
-            Button(
+            GlassPrimaryButton(
+                text = "New ${summary.difficulty.label.lowercase(Locale.US)} game",
                 onClick = onPlayAnother,
-                shape = RoundedCornerShape(6.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.onSurface,
-                    contentColor = MaterialTheme.colorScheme.surface
-                ),
-                contentPadding = PaddingValues(vertical = 14.dp),
+                height = 52.dp,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "New ${summary.difficulty.label.lowercase(Locale.US)} game",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+            )
             Spacer(modifier = Modifier.height(6.dp))
             TextButton(
                 onClick = onReturnHome,
@@ -819,13 +984,14 @@ private fun CalmFinishSheetContent(
             ) {
                 Text(
                     text = "Back to home",
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         } else {
             Text(
                 text = "Three mistakes",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.error
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -835,36 +1001,36 @@ private fun CalmFinishSheetContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(20.dp))
-            Button(
+            GlassPrimaryButton(
+                text = "Keep playing",
                 onClick = onSecondChance,
-                shape = RoundedCornerShape(6.dp),
-                contentPadding = PaddingValues(vertical = 14.dp),
+                height = 52.dp,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Keep playing", style = MaterialTheme.typography.labelLarge)
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            GlassSecondaryButton(
+                text = "New game",
                 onClick = onPlayAnother,
-                shape = RoundedCornerShape(6.dp),
-                contentPadding = PaddingValues(vertical = 14.dp),
+                height = 50.dp,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("New game", style = MaterialTheme.typography.labelLarge)
-            }
+            )
+            Spacer(modifier = Modifier.height(4.dp))
             TextButton(
                 onClick = onReturnHome,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Home", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = "Home",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun FinishLedgerCell(label: String, value: String, modifier: Modifier = Modifier) {
+private fun FinishGlassCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.padding(vertical = 14.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -874,7 +1040,7 @@ private fun FinishLedgerCell(label: String, value: String, modifier: Modifier = 
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
@@ -883,10 +1049,10 @@ private fun FinishLedgerCell(label: String, value: String, modifier: Modifier = 
     }
 }
 
-@Preview(showBackground = true, name = "Game Screen - Swiss Print Light")
+@Preview(showBackground = true, name = "Game Screen - Liquid Glass Light")
 @Composable
 private fun GameScreenPreview() {
-    KansoSudokuTheme(editorialTheme = EditorialTheme.WARM_PAPER) {
+    KansoSudokuTheme(editorialTheme = EditorialTheme.SLATE_INK) {
         GameScreen(
             state = PreviewSampleData.sampleGameState,
             onBack = {},
@@ -906,10 +1072,10 @@ private fun GameScreenPreview() {
     }
 }
 
-@Preview(showBackground = true, name = "Game Screen - Smart Hint Slate Ink")
+@Preview(showBackground = true, name = "Game Screen - Liquid Glass Smart Hint Dark")
 @Composable
 private fun GameScreenSmartHintPreview() {
-    KansoSudokuTheme(editorialTheme = EditorialTheme.SLATE_INK) {
+    KansoSudokuTheme(editorialTheme = EditorialTheme.OLED_NIGHT) {
         GameScreen(
             state = PreviewSampleData.sampleGameState.copy(
                 activeHint = PreviewSampleData.sampleHint,

@@ -1,26 +1,29 @@
 package com.atelier.sudoku.ui.components
 
-import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,22 +32,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,13 +72,22 @@ import com.atelier.sudoku.domain.engine.SudokuHint
 import com.atelier.sudoku.domain.model.Cell
 import com.atelier.sudoku.domain.model.CellPosition
 import com.atelier.sudoku.domain.model.SudokuBoard
+import com.atelier.sudoku.ui.theme.GlassCard
+import com.atelier.sudoku.ui.theme.GlassMotion
+import com.atelier.sudoku.ui.theme.GlassPrimaryButton
+import com.atelier.sudoku.ui.theme.KansoFontFamily
+import com.atelier.sudoku.ui.theme.LocalGlassPalette
 import com.atelier.sudoku.ui.theme.LocalSudokuBoardColors
+import com.atelier.sudoku.ui.theme.liquidGlassSurface
+import com.atelier.sudoku.ui.theme.nativeBackdropBlur
 import com.atelier.sudoku.ui.viewmodel.CellAnimationSignal
 import com.atelier.sudoku.ui.viewmodel.CompletionWaveSignal
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
 private val CellOpticalTextStyle = TextStyle(
+    fontFamily = KansoFontFamily,
     fontFeatureSettings = "tnum",
     platformStyle = PlatformTextStyle(includeFontPadding = false),
     lineHeightStyle = LineHeightStyle(
@@ -80,9 +97,12 @@ private val CellOpticalTextStyle = TextStyle(
 )
 
 /**
- * Full-bleed Swiss print 9x9 Sudoku board with dynamically scaled oversized digits,
- * high-legibility 3x3 pencil marks, sharp architectural borders, inset focus ring,
- * spring placement pops, horizontal conflict shake, and staggered completion waves.
+ * Liquid Glass 9x9 Sudoku board designed for lag-free 60/120fps gameplay:
+ * - No RenderEffect blurs on individual cells (zero cell-level GPU overdraw).
+ * - Native Android 12+ RenderEffect blur activates ONLY when the board is paused.
+ * - Single-Canvas spring-gliding liquid selection lens + crisp rounded grid dividers.
+ * - Oversized optical digits, high-legibility 3x3 pencil marks, spring pops, conflict shake,
+ *   and staggered completion waves.
  */
 @Composable
 fun SudokuBoardView(
@@ -100,18 +120,45 @@ fun SudokuBoardView(
     modifier: Modifier = Modifier
 ) {
     val boardColors = LocalSudokuBoardColors.current
-    val boardShape = RoundedCornerShape(4.dp)
+    val glass = LocalGlassPalette.current
+    val boardShape = RoundedCornerShape(24.dp)
 
     val infiniteTransition = rememberInfiniteTransition(label = "conflict_pulse")
     val conflictPulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.65f,
+        initialValue = 0.68f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "conflict_alpha"
     )
+
+    // Fluid spring-gliding selection lens (snaps on first selection, springs smoothly thereafter)
+    val lensCol = remember { Animatable(selectedCell?.col?.toFloat() ?: 0f) }
+    val lensRow = remember { Animatable(selectedCell?.row?.toFloat() ?: 0f) }
+    val lensAlpha = remember { Animatable(if (selectedCell != null) 1f else 0f) }
+    var hadSelection by remember { mutableStateOf(selectedCell != null) }
+
+    LaunchedEffect(selectedCell, preferences.highlightSelected) {
+        val show = selectedCell != null && preferences.highlightSelected
+        if (show && selectedCell != null) {
+            val springSpec = GlassMotion.selectionSpring<Float>()
+            if (!hadSelection) {
+                lensCol.snapTo(selectedCell.col.toFloat())
+                lensRow.snapTo(selectedCell.row.toFloat())
+                lensAlpha.animateTo(1f, springSpec)
+            } else {
+                launch { lensCol.animateTo(selectedCell.col.toFloat(), springSpec) }
+                launch { lensRow.animateTo(selectedCell.row.toFloat(), springSpec) }
+                launch { lensAlpha.animateTo(1f, springSpec) }
+            }
+            hadSelection = true
+        } else {
+            lensAlpha.animateTo(0f, tween(140))
+            hadSelection = false
+        }
+    }
 
     val waveProgress = remember { Animatable(0f) }
     val waveOrderMap = remember(completionWave?.triggerId) {
@@ -133,29 +180,32 @@ fun SudokuBoardView(
         }
     }
 
-    val blurModifier = if (isPaused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Modifier.blur(18.dp)
-    } else {
-        Modifier
-    }
-
     BoxWithConstraints(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(boardShape)
-            .background(boardColors.boardSurface),
+            .liquidGlassSurface(
+                glass = glass,
+                shape = boardShape,
+                elevated = false,
+                rimWidth = 1.2.dp,
+                shadowElevation = if (glass.isDark) 16.dp else 12.dp
+            )
+            .background(boardColors.boardSurface, boardShape),
         contentAlignment = Alignment.Center
     ) {
         val cellSideDp = maxWidth / 9f
-        // Dynamically scale numerals to ~65% of cell height for maximum print clarity
-        val valueFontSize: TextUnit = (cellSideDp.value * 0.65f).coerceIn(22f, 34f).sp
-        val noteFontSize: TextUnit = (cellSideDp.value * 0.275f).coerceIn(10f, 14f).sp
+        // Dynamically scale numerals to ~64% of cell width for effortless legibility
+        val valueFontSize: TextUnit = (cellSideDp.value * 0.64f).coerceIn(22f, 34f).sp
+        val noteFontSize: TextUnit = (cellSideDp.value * 0.27f).coerceIn(10f, 14f).sp
 
+        // Board grid layer — native RenderEffect blur activates ONLY while paused (null during play)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(blurModifier)
+                .clip(boardShape)
+                .nativeBackdropBlur(active = isPaused, radius = 22.dp)
         ) {
+            // 1. Lightweight 9x9 cell grid (zero blurs per cell)
             Column(modifier = Modifier.fillMaxSize()) {
                 for (row in 0..8) {
                     Row(
@@ -215,17 +265,16 @@ fun SudokuBoardView(
                 }
             }
 
-            // Precision Swiss Grid Lines + Selected Cell Inset Focus Ring
+            // 2. Single Canvas for grid lines + spring-gliding liquid glass selection lens
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val cellW = w / 9f
                 val cellH = h / 9f
-                val hairlinePx = 0.9.dp.toPx()
-                val subgridPx = 2.1.dp.toPx()
-                val outerPx = 2.6.dp.toPx()
+                val hairlinePx = 0.85.dp.toPx()
+                val subgridPx = 1.9.dp.toPx()
 
-                // 1. Inner 1x1 cell hairlines
+                // Inner 1x1 hairlines
                 for (i in 1..8) {
                     if (i % 3 != 0) {
                         val x = cellW * i
@@ -245,7 +294,7 @@ fun SudokuBoardView(
                     }
                 }
 
-                // 2. Bold 3x3 subgrid block dividers
+                // 3x3 subgrid dividers
                 for (i in listOf(3, 6)) {
                     val x = cellW * i
                     val y = cellH * i
@@ -263,34 +312,79 @@ fun SudokuBoardView(
                     )
                 }
 
-                // 3. Crisp inset focus border on the active cell
-                if (!isPaused && preferences.highlightSelected && selectedCell != null) {
-                    val focusStroke = 2.3.dp.toPx()
-                    val half = focusStroke / 2f
-                    drawRect(
-                        color = boardColors.selectedCellStroke,
-                        topLeft = Offset(selectedCell.col * cellW + half, selectedCell.row * cellH + half),
-                        size = Size(cellW - focusStroke, cellH - focusStroke),
-                        style = Stroke(width = focusStroke)
+                // Spring-gliding Liquid Glass selection lens
+                val alpha = lensAlpha.value
+                if (!isPaused && alpha > 0.01f) {
+                    val inset = 2.dp.toPx()
+                    val radius = 10.dp.toPx()
+                    val left = lensCol.value * cellW + inset
+                    val top = lensRow.value * cellH + inset
+                    val lensW = cellW - inset * 2f
+                    val lensH = cellH - inset * 2f
+
+                    // Translucent liquid lens fill
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                boardColors.selectedCellFill.copy(alpha = boardColors.selectedCellFill.alpha * 1.15f * alpha),
+                                boardColors.selectedCellFill.copy(alpha = boardColors.selectedCellFill.alpha * 0.65f * alpha)
+                            ),
+                            startY = top,
+                            endY = top + lensH
+                        ),
+                        topLeft = Offset(left, top),
+                        size = Size(lensW, lensH),
+                        cornerRadius = CornerRadius(radius, radius)
+                    )
+
+                    // Top specular reflection highlight inside lens
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = (if (glass.isDark) 0.24f else 0.55f) * alpha),
+                                Color.Transparent
+                            ),
+                            startY = top,
+                            endY = top + lensH * 0.45f
+                        ),
+                        topLeft = Offset(left + 1f, top + 1f),
+                        size = Size(lensW - 2f, lensH * 0.45f),
+                        cornerRadius = CornerRadius(radius, radius)
+                    )
+
+                    // Crisp luminous accent stroke
+                    drawRoundRect(
+                        color = boardColors.selectedCellStroke.copy(alpha = 0.92f * alpha),
+                        topLeft = Offset(left, top),
+                        size = Size(lensW, lensH),
+                        cornerRadius = CornerRadius(radius, radius),
+                        style = Stroke(width = 2.dp.toPx())
                     )
                 }
-
-                // 4. Outer architectural frame
-                drawRoundRect(
-                    color = boardColors.outerBorder,
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-                    style = Stroke(width = outerPx)
-                )
             }
         }
 
-        // Anti-peek Pause Veil
-        if (isPaused) {
+        // Frosted Liquid Glass Pause Veil over the RenderEffect-blurred board
+        AnimatedVisibility(
+            visible = isPaused,
+            enter = fadeIn(tween(180)) + scaleIn(
+                initialScale = 0.94f,
+                animationSpec = GlassMotion.sheetSpring()
+            ),
+            exit = fadeOut(tween(140)) + scaleOut(
+                targetScale = 0.96f,
+                animationSpec = GlassMotion.sheetSpring()
+            ),
+            modifier = Modifier.fillMaxSize()
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-                    .border(2.dp, boardColors.outerBorder, boardShape)
+                    .clip(boardShape)
+                    .background(
+                        if (glass.isDark) Color.Black.copy(alpha = 0.34f)
+                        else Color.White.copy(alpha = 0.32f)
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -298,34 +392,50 @@ fun SudokuBoardView(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(24.dp)
+                GlassCard(
+                    cornerRadius = 26.dp,
+                    elevated = true,
+                    withFrostLayer = true,
+                    shadowElevation = 14.dp,
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 24.dp),
+                    modifier = Modifier.padding(horizontal = 28.dp)
                 ) {
-                    Text(
-                        text = "Paused",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "The board is hidden while paused",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Button(
-                        onClick = onResumeFromPause,
-                        shape = RoundedCornerShape(6.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onSurface,
-                            contentColor = MaterialTheme.colorScheme.surface
-                        )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
+                            text = "Paused",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "The board is hidden while paused",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        GlassPrimaryButton(
                             text = "Resume",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            onClick = onResumeFromPause,
+                            height = 46.dp
                         )
                     }
                 }
@@ -356,11 +466,11 @@ private fun SudokuCellItem(
 ) {
     val boardColors = LocalSudokuBoardColors.current
 
+    // Note: selected cell fill is rendered by the spring-gliding lens in the board Canvas,
+    // keeping cell recompositions super clean and fluid!
     val baseTargetColor = when {
         isHintTarget -> boardColors.hintTargetFill
         isConflict -> boardColors.conflictFill.copy(alpha = conflictPulseAlpha)
-        isSelected -> boardColors.selectedCellFill
-        isMatchingDigit -> boardColors.matchingDigitFill
         isHintEvidence -> boardColors.hintEvidenceFill
         isPeer -> boardColors.peerZoneFill
         else -> Color.Transparent
@@ -368,7 +478,7 @@ private fun SudokuCellItem(
 
     val animatedBg by animateColorAsState(
         targetValue = baseTargetColor,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        animationSpec = GlassMotion.colorSpring(),
         label = "cell_bg"
     )
 
@@ -377,16 +487,12 @@ private fun SudokuCellItem(
 
     LaunchedEffect(popTriggerId) {
         if (popTriggerId != null) {
-            scaleAnim.snapTo(0.84f)
-            scaleAnim.animateTo(
-                targetValue = 1.15f,
-                animationSpec = tween(durationMillis = 85, easing = FastOutSlowInEasing)
-            )
+            scaleAnim.snapTo(0.76f)
             scaleAnim.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
+                    dampingRatio = 0.46f,
+                    stiffness = 440f
                 )
             )
         }
@@ -394,13 +500,14 @@ private fun SudokuCellItem(
 
     LaunchedEffect(shakeTriggerId) {
         if (shakeTriggerId != null) {
-            val keyframes = floatArrayOf(-11f, 10f, -7f, 5f, -2.5f, 0f)
-            for (target in keyframes) {
-                shakeOffsetPx.animateTo(
-                    targetValue = target,
-                    animationSpec = tween(durationMillis = 42, easing = LinearEasing)
+            shakeOffsetPx.snapTo(-14f)
+            shakeOffsetPx.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.28f,
+                    stiffness = 950f
                 )
-            }
+            )
         }
     }
 
@@ -436,32 +543,45 @@ private fun SudokuCellItem(
         contentAlignment = Alignment.Center
     ) {
         if (cell.value != 0) {
+            val showMatchPill = isMatchingDigit && !isConflict && !isHintTarget
             val textColor = when {
                 isConflict -> boardColors.conflictText
-                isMatchingDigit && !isHintTarget -> boardColors.matchingDigitText
+                showMatchPill -> boardColors.matchingDigitText
                 cell.isGiven -> boardColors.givenText
                 else -> boardColors.playerText
             }
-            Text(
-                text = cell.value.toString(),
-                color = textColor,
-                fontSize = valueFontSize,
-                lineHeight = valueFontSize,
-                fontWeight = if (cell.isGiven || isMatchingDigit) FontWeight.Bold else FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                style = CellOpticalTextStyle,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = scaleAnim.value
-                    scaleY = scaleAnim.value
-                    translationX = shakeOffsetPx.value
-                }
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+                    .let { m ->
+                        if (showMatchPill) {
+                            m.clip(RoundedCornerShape(9.dp))
+                                .background(boardColors.matchingDigitFill)
+                        } else m
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = cell.value.toString(),
+                    color = textColor,
+                    fontSize = valueFontSize,
+                    lineHeight = valueFontSize,
+                    fontWeight = if (cell.isGiven || showMatchPill) FontWeight.Bold else FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    style = CellOpticalTextStyle,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = scaleAnim.value
+                        scaleY = scaleAnim.value
+                        translationX = shakeOffsetPx.value
+                    }
+                )
+            }
         } else if (cell.notesMask != 0) {
-            // Fixed 3x3 micro-grid with tight 1.dp inset and larger optical note numerals
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(1.dp)
+                    .padding(1.5.dp)
             ) {
                 for (nRow in 0..2) {
                     Row(
@@ -481,7 +601,7 @@ private fun SudokuCellItem(
                                     .let { m ->
                                         if (emphasize) {
                                             m.padding(0.5.dp)
-                                                .clip(RoundedCornerShape(2.dp))
+                                                .clip(RoundedCornerShape(3.dp))
                                                 .background(boardColors.matchingDigitFill)
                                         } else m
                                     },

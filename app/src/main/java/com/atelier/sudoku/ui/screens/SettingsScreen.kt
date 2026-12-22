@@ -1,45 +1,57 @@
 package com.atelier.sudoku.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.atelier.sudoku.data.preferences.EditorialTheme
 import com.atelier.sudoku.data.preferences.ThemeDarkConfig
 import com.atelier.sudoku.data.preferences.UserPreferences
+import com.atelier.sudoku.ui.theme.GlassCard
+import com.atelier.sudoku.ui.theme.GlassDivider
+import com.atelier.sudoku.ui.theme.GlassIconButton
+import com.atelier.sudoku.ui.theme.GlassMotion
+import com.atelier.sudoku.ui.theme.GlassSegmentedControl
 import com.atelier.sudoku.ui.theme.KansoSudokuTheme
-import java.util.Locale
+import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
+import com.atelier.sudoku.ui.theme.LocalGlassPalette
 
 @Composable
 fun SettingsScreen(
@@ -59,35 +71,33 @@ fun SettingsScreen(
     onToggleDimCompletedDigits: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
+    LiquidGlassBackdrop(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back"
-                    )
-                }
+                GlassIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    onClick = onBack,
+                    size = 42.dp,
+                    iconSize = 20.dp
+                )
                 Text(
                     text = "Settings",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             SettingsContent(
                 preferences = preferences,
@@ -126,158 +136,141 @@ fun SettingsContent(
     onToggleDimCompletedDigits: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val boxShape = RoundedCornerShape(6.dp)
-
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Theme Palette Table
-        SectionLabel("Palette")
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(boxShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+        // 1. Palette & Appearance
+        GlassSectionLabel("Palette")
+        GlassCard(
+            cornerRadius = 24.dp,
+            elevated = false,
+            shadowElevation = 6.dp,
+            contentPadding = PaddingValues(6.dp)
         ) {
-            EditorialTheme.entries.forEachIndexed { idx, theme ->
-                ThemeTableRow(
-                    theme = theme,
-                    selected = preferences.theme == theme,
-                    onClick = { onSelectTheme(theme) }
-                )
-                if (idx < EditorialTheme.entries.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                EditorialTheme.entries.forEachIndexed { idx, theme ->
+                    ThemeGlassRow(
+                        theme = theme,
+                        selected = preferences.theme == theme,
+                        onClick = { onSelectTheme(theme) }
+                    )
+                    if (idx < EditorialTheme.entries.lastIndex) {
+                        GlassDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                    }
                 }
             }
         }
 
         if (preferences.theme != EditorialTheme.OLED_NIGHT) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .clip(boxShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
-            ) {
-                ThemeDarkConfig.entries.forEachIndexed { index, cfg ->
-                    val active = preferences.darkConfig == cfg
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .background(
-                                if (active) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.surface
-                            )
-                            .clickable { onSelectDarkConfig(cfg) }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = cfg.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (active) {
-                                MaterialTheme.colorScheme.surface
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        )
-                    }
-                    if (index < ThemeDarkConfig.entries.lastIndex) {
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                }
-            }
+            GlassSegmentedControl(
+                items = ThemeDarkConfig.entries,
+                selectedItem = preferences.darkConfig,
+                itemLabel = { it.label },
+                onSelect = onSelectDarkConfig
+            )
         }
 
         // 2. Sound & Haptics
-        SectionLabel("Feedback")
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(boxShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+        GlassSectionLabel("Feedback")
+        GlassCard(
+            cornerRadius = 24.dp,
+            elevated = false,
+            shadowElevation = 6.dp
         ) {
-            SwitchTableRow("Sound Effects", preferences.soundEnabled, onToggleSound)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchTableRow("Haptics", preferences.hapticsEnabled, onToggleHaptics)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SwitchGlassRow("Sound effects", preferences.soundEnabled, onToggleSound)
+                GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchGlassRow("Haptics", preferences.hapticsEnabled, onToggleHaptics)
+            }
         }
 
-        // 3. Rules & Assist
-        SectionLabel("Rules & input")
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(boxShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+        // 3. Rules & Input
+        GlassSectionLabel("Rules & input")
+        GlassCard(
+            cornerRadius = 24.dp,
+            elevated = false,
+            shadowElevation = 6.dp
         ) {
-            SwitchTableRow("Show Timer", preferences.showTimer, onToggleShowTimer)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchTableRow("3-Mistake Limit", preferences.mistakeLimitEnabled, onToggleMistakeLimit)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchTableRow("Auto-Prune Notes", preferences.autoPruneNotes, onToggleAutoPruneNotes)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SwitchGlassRow("Show timer", preferences.showTimer, onToggleShowTimer)
+                GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchGlassRow("3-mistake limit", preferences.mistakeLimitEnabled, onToggleMistakeLimit)
+                GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchGlassRow("Auto-prune notes", preferences.autoPruneNotes, onToggleAutoPruneNotes)
+            }
         }
 
-        // 4. Board Highlighting
-        SectionLabel("Board highlights")
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(boxShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, boxShape)
+        // 4. Board Highlights
+        GlassSectionLabel("Board highlights")
+        GlassCard(
+            cornerRadius = 24.dp,
+            elevated = false,
+            shadowElevation = 6.dp
         ) {
-            SwitchTableRow("Selected Cell", preferences.highlightSelected, onToggleHighlightSelected)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchTableRow("Row, Column & Box", preferences.highlightPeerZones, onToggleHighlightPeerZones)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchTableRow("Matching Digits", preferences.highlightMatchingDigits, onToggleHighlightMatchingDigits)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchTableRow("Conflict Highlight", preferences.highlightConflicts, onToggleHighlightConflicts)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchTableRow("Dim Completed Keys", preferences.dimCompletedDigits, onToggleDimCompletedDigits)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SwitchGlassRow("Selected cell", preferences.highlightSelected, onToggleHighlightSelected)
+                GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchGlassRow("Row, column & box", preferences.highlightPeerZones, onToggleHighlightPeerZones)
+                GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchGlassRow("Matching digits", preferences.highlightMatchingDigits, onToggleHighlightMatchingDigits)
+                GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchGlassRow("Conflict highlight", preferences.highlightConflicts, onToggleHighlightConflicts)
+                GlassDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchGlassRow("Dim completed keys", preferences.dimCompletedDigits, onToggleDimCompletedDigits)
+            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
     }
 }
 
 @Composable
-private fun SectionLabel(title: String) {
+private fun GlassSectionLabel(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp)
     )
 }
 
 @Composable
-private fun ThemeTableRow(
+private fun ThemeGlassRow(
     theme: EditorialTheme,
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     val (bgPreview, accentPreview) = when (theme) {
-        EditorialTheme.WARM_PAPER -> Color(0xFFF6F2EA) to Color(0xFF1B4D3E)
-        EditorialTheme.SLATE_INK -> Color(0xFFF1F5F9) to Color(0xFF1D4ED8)
-        EditorialTheme.OLED_NIGHT -> Color(0xFF000000) to Color(0xFFE5C07B)
-        EditorialTheme.DYNAMIC_COLOR -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.primary
+        EditorialTheme.WARM_PAPER -> Color(0xFFF2EFE9) to Color(0xFF0E6B53)
+        EditorialTheme.SLATE_INK -> Color(0xFFECF2FA) to Color(0xFF007AFF)
+        EditorialTheme.OLED_NIGHT -> Color(0xFF0A0B0D) to Color(0xFFF0CA7E)
+        EditorialTheme.DYNAMIC_COLOR -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
     }
+
+    val rowBg by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.22f else 0.12f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = GlassMotion.colorSpring(),
+        label = "theme_row_bg"
+    )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surface
+            .clip(RoundedCornerShape(18.dp))
+            .background(rowBg)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
             )
-            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -285,50 +278,77 @@ private fun ThemeTableRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(24.dp)
-                    .background(bgPreview, RoundedCornerShape(3.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)),
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(listOf(bgPreview, accentPreview.copy(alpha = 0.35f)))
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (glass.isDark) Color.White.copy(alpha = 0.26f)
+                        else Color.Black.copy(alpha = 0.12f),
+                        shape = CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
-                        .background(accentPreview, RoundedCornerShape(2.dp))
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(accentPreview)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = theme.displayName,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
+            Column {
+                Text(
+                    text = theme.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = theme.description,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         if (selected) {
-            Text(
-                text = "Selected",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SwitchTableRow(
+private fun SwitchGlassRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { onCheckedChange(!checked) }
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -339,12 +359,19 @@ private fun SwitchTableRow(
         )
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                uncheckedThumbColor = if (glass.isDark) Color.White.copy(alpha = 0.85f) else Color.White,
+                uncheckedTrackColor = glass.controlTrack,
+                uncheckedBorderColor = Color.Transparent
+            )
         )
     }
 }
 
-@Preview(showBackground = true, name = "Settings Screen - Swiss Slate Ink")
+@Preview(showBackground = true, name = "Settings Screen - Liquid Glass")
 @Composable
 private fun SettingsScreenPreview() {
     KansoSudokuTheme(editorialTheme = EditorialTheme.SLATE_INK) {

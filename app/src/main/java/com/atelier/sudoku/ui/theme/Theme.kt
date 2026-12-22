@@ -2,7 +2,6 @@ package com.atelier.sudoku.ui.theme
 
 import android.app.Activity
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -30,42 +29,43 @@ fun KansoSudokuTheme(
     }
 
     val context = LocalContext.current
-    val (colorScheme, boardColors) = when (editorialTheme) {
+    val (colorScheme, boardColors, glassPalette) = when (editorialTheme) {
         EditorialTheme.WARM_PAPER -> {
-            if (useDark) WarmPaperDarkScheme to WarmPaperDarkBoardColors
-            else WarmPaperLightScheme to WarmPaperLightBoardColors
+            if (useDark) Triple(WarmPaperDarkScheme, WarmPaperDarkBoardColors, WarmPaperDarkGlass)
+            else Triple(WarmPaperLightScheme, WarmPaperLightBoardColors, WarmPaperLightGlass)
         }
         EditorialTheme.SLATE_INK -> {
-            if (useDark) SlateInkDarkScheme to SlateInkDarkBoardColors
-            else SlateInkLightScheme to SlateInkLightBoardColors
+            if (useDark) Triple(SlateInkDarkScheme, SlateInkDarkBoardColors, SlateInkDarkGlass)
+            else Triple(SlateInkLightScheme, SlateInkLightBoardColors, SlateInkLightGlass)
         }
         EditorialTheme.OLED_NIGHT -> {
-            OledNightScheme to OledNightBoardColors
+            Triple(OledNightScheme, OledNightBoardColors, OledNightGlass)
         }
         EditorialTheme.DYNAMIC_COLOR -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val dynamicScheme = if (useDark) {
-                    dynamicDarkColorScheme(context)
-                } else {
-                    dynamicLightColorScheme(context)
-                }
-                dynamicScheme to dynamicBoardColorsFromScheme(dynamicScheme, useDark)
+            val dynamicScheme = if (useDark) {
+                dynamicDarkColorScheme(context)
             } else {
-                if (useDark) SlateInkDarkScheme to SlateInkDarkBoardColors
-                else SlateInkLightScheme to SlateInkLightBoardColors
+                dynamicLightColorScheme(context)
             }
+            Triple(
+                dynamicScheme,
+                dynamicBoardColorsFromScheme(dynamicScheme, useDark),
+                dynamicGlassPaletteFromScheme(dynamicScheme, useDark)
+            )
         }
     }
 
-    // Keep the native window background identical to the active palette so nothing white can
-    // ever show through during transitions, rotations or system-bar changes.
+    // Keep native window background synced with the active backdrop base so transitions never flash.
     SideEffect {
         (context as? Activity)?.window?.setBackgroundDrawable(
-            ColorDrawable(colorScheme.background.toArgb())
+            ColorDrawable(glassPalette.backdropBase.toArgb())
         )
     }
 
-    CompositionLocalProvider(LocalSudokuBoardColors provides boardColors) {
+    CompositionLocalProvider(
+        LocalSudokuBoardColors provides boardColors,
+        LocalGlassPalette provides glassPalette
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = KansoTypography,

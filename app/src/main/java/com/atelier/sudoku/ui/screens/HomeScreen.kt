@@ -1,16 +1,17 @@
 package com.atelier.sudoku.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,35 +23,37 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -60,7 +63,16 @@ import com.atelier.sudoku.data.repository.SavedGameSession
 import com.atelier.sudoku.domain.model.Difficulty
 import com.atelier.sudoku.ui.components.DailyCalendarCard
 import com.atelier.sudoku.ui.preview.PreviewSampleData
+import com.atelier.sudoku.ui.theme.GlassCard
+import com.atelier.sudoku.ui.theme.GlassDivider
+import com.atelier.sudoku.ui.theme.GlassIconButton
+import com.atelier.sudoku.ui.theme.GlassMotion
+import com.atelier.sudoku.ui.theme.GlassPrimaryButton
+import com.atelier.sudoku.ui.theme.GlassSheetContainer
 import com.atelier.sudoku.ui.theme.KansoSudokuTheme
+import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
+import com.atelier.sudoku.ui.theme.LocalGlassPalette
+import com.atelier.sudoku.ui.theme.liquidGlassSurface
 import com.atelier.sudoku.ui.util.formatDurationSeconds
 import com.atelier.sudoku.ui.viewmodel.HomeUiState
 import java.time.LocalDate
@@ -81,21 +93,27 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
+    val glass = LocalGlassPalette.current
+
+    LiquidGlassBackdrop(
+        modifier = modifier,
+        blurOverlayActive = state.showDailyCalendarSheet,
+        blurRadius = 18.dp
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // 1. Swiss Print Masthead
+            // 1. iOS-inspired Floating Masthead
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -108,40 +126,53 @@ fun HomeScreen(
                     val dateStamp = runCatching {
                         LocalDate.parse(state.todayIso)
                             .format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.US))
-                            
                     }.getOrDefault(state.todayIso)
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = "$dateStamp",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = dateStamp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SquareHeaderAction(
+                // Floating glass action cluster
+                Row(
+                    modifier = Modifier
+                        .liquidGlassSurface(
+                            glass = glass,
+                            shape = CircleShape,
+                            elevated = true,
+                            shadowElevation = 6.dp
+                        )
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlassIconButton(
                         icon = Icons.Rounded.BarChart,
                         contentDescription = "Statistics",
-                        onClick = onOpenStats
+                        onClick = onOpenStats,
+                        size = 40.dp,
+                        iconSize = 20.dp
                     )
-                    SquareHeaderAction(
+                    GlassIconButton(
                         icon = Icons.Rounded.Tune,
                         contentDescription = "Settings",
-                        onClick = onOpenSettings
+                        onClick = onOpenSettings,
+                        size = 40.dp,
+                        iconSize = 19.dp
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f), thickness = 1.5.dp)
-
-            // 2. Active Board Resume Ticket (if in progress)
+            // 2. Continue Game Liquid Glass Card (with Progress Ring)
             AnimatedVisibility(
                 visible = state.activeSession != null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
+                enter = fadeIn() + expandVertically(animationSpec = GlassMotion.sheetSpring()),
+                exit = fadeOut() + shrinkVertically(animationSpec = GlassMotion.sheetSpring())
             ) {
                 state.activeSession?.let { session ->
-                    ResumeTicketCard(
+                    ResumeGlassCard(
                         session = session,
                         showTimer = state.preferences.showTimer,
                         onContinue = onContinueGame
@@ -149,8 +180,8 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Daily Challenge Print Row
-            DailyChallengeTicket(
+            // 3. Daily Puzzle Floating Glass Pill Card
+            DailyGlassCard(
                 todayIso = state.todayIso,
                 isCompleted = state.isTodayDailyCompleted,
                 dailyStreak = state.stats.currentDailyStreak,
@@ -158,43 +189,45 @@ fun HomeScreen(
                 onOpenCalendar = { onToggleDailyCalendar(true) }
             )
 
-            // 4. 3-Column Stats Ledger
-            StatsLedgerStrip(
+            // 4. Quick Stats Floating Glass Strip
+            StatsGlassStrip(
                 totalWon = state.stats.totalWon,
                 winRatePercent = state.stats.overallWinRatePercent,
                 currentStreak = state.stats.currentWinStreak,
                 onClick = onOpenStats
             )
 
-            // 5. Architectural Difficulty Table + Solid Start CTA
-            DifficultyLedgerSection(
+            // 5. Inset-Grouped Difficulty Selector + Luminous Primary CTA
+            DifficultyGlassSection(
                 selectedDifficulty = state.selectedDifficulty,
                 perDifficultyStats = state.stats.perDifficulty,
                 onSelectDifficulty = onSelectDifficulty,
                 onStartNewGame = { onStartNewGame(state.selectedDifficulty) }
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
+    }
 
-        if (state.showDailyCalendarSheet) {
-            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            ModalBottomSheet(
-                onDismissRequest = { onToggleDailyCalendar(false) },
-                sheetState = sheetState,
-                containerColor = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-            ) {
+    if (state.showDailyCalendarSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { onToggleDailyCalendar(false) },
+            sheetState = sheetState,
+            containerColor = Color.Transparent,
+            scrimColor = glass.sheetScrim,
+            dragHandle = null
+        ) {
+            GlassSheetContainer {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 8.dp)
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "Past daily puzzles",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -215,7 +248,7 @@ fun HomeScreen(
                             onStartDailyChallenge(date.toString())
                         }
                     )
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
         }
@@ -223,239 +256,310 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SquareHeaderAction(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-private fun ResumeTicketCard(
+private fun ResumeGlassCard(
     session: SavedGameSession,
     showTimer: Boolean,
     onContinue: () -> Unit
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = session.progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        animationSpec = GlassMotion.sheetSpring(),
         label = "resume_progress"
     )
-    val shape = RoundedCornerShape(6.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.975f else 1f,
+        animationSpec = GlassMotion.pressSpring(),
+        label = "resume_card_press"
+    )
+    val primary = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
 
-    Column(
+    GlassCard(
+        cornerRadius = 26.dp,
+        elevated = true,
+        withFrostLayer = true,
+        shadowElevation = 12.dp,
+        contentPadding = PaddingValues(18.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.5.dp, MaterialTheme.colorScheme.onBackground, shape)
-            .clickable(onClick = onContinue)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val label = if (session.isDailyChallenge) {
-                    "Daily puzzle, ${session.dailyDateIso ?: ""}"
-                } else {
-                    "${session.difficulty.label} game in progress"
-                }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                if (showTimer) {
-                    Text(
-                        text = formatDurationSeconds(session.elapsedSeconds),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onContinue
+            )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(6.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    // Luminous Progress Ring
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth(animatedProgress.coerceAtLeast(0.03f))
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.primary)
+                        modifier = Modifier.size(52.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokeWidth = 5.dp.toPx()
+                            drawArc(
+                                color = trackColor,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                            drawArc(
+                                color = primary,
+                                startAngle = -90f,
+                                sweepAngle = (animatedProgress.coerceAtLeast(0.04f)) * 360f,
+                                useCenter = false,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                        }
+                        Text(
+                            text = "${(animatedProgress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Column {
+                        Text(
+                            text = "Continue game",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        val subtitle = if (session.isDailyChallenge) {
+                            "Daily puzzle · ${session.dailyDateIso ?: ""}"
+                        } else {
+                            "${session.difficulty.label} difficulty"
+                        }
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (showTimer) {
+                    Text(
+                        text = formatDurationSeconds(session.elapsedSeconds),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = primary
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = "${(animatedProgress * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
             }
-        }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.onBackground)
-                .padding(horizontal = 16.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
+            GlassPrimaryButton(
                 text = "Continue",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.background
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.background,
-                modifier = Modifier.size(18.dp)
+                trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
+                onClick = onContinue,
+                height = 48.dp,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
 }
 
 @Composable
-private fun DailyChallengeTicket(
+private fun DailyGlassCard(
     todayIso: String,
     isCompleted: Boolean,
     dailyStreak: Int,
     onPlayToday: () -> Unit,
     onOpenCalendar: () -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     val formattedDate = runCatching {
         LocalDate.parse(todayIso)
-            .format(DateTimeFormatter.ofPattern("dd MMM", Locale.US))
-            
+            .format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
     }.getOrDefault(todayIso)
 
-    val shape = RoundedCornerShape(6.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.98f else 1f,
+        animationSpec = GlassMotion.pressSpring(),
+        label = "daily_card_press"
+    )
 
-    Row(
+    GlassCard(
+        cornerRadius = 24.dp,
+        elevated = false,
+        withFrostLayer = true,
+        shadowElevation = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
-        verticalAlignment = Alignment.CenterVertically
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
     ) {
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onPlayToday)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Daily puzzle · $formattedDate",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (dailyStreak > 0) {
-                        Spacer(modifier = Modifier.width(8.dp))
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onPlayToday
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text = "${dailyStreak}-day streak",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "Daily puzzle · $formattedDate",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        if (dailyStreak > 0) {
+                            Text(
+                                text = "$dailyStreak-day streak",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = if (isCompleted) "Solved. Tap to play it again." else "Medium · same puzzle for everyone today",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = if (isCompleted) "Solved. Tap to play it again." else "Medium · same puzzle for everyone today",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (isCompleted) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                            else MaterialTheme.colorScheme.primary
+                        )
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isCompleted) "Done" else "Play",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isCompleted) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onPrimary
+                    )
+                }
             }
 
-            Text(
-                text = if (isCompleted) "Done" else "Play",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Box(
+                modifier = Modifier
+                    .width(0.75.dp)
+                    .height(30.dp)
+                    .background(glass.divider)
             )
-        }
 
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.width(10.dp))
 
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(48.dp)
-                .clickable(onClick = onOpenCalendar),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.CalendarMonth,
-                contentDescription = "Daily Challenge Archive",
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp)
+            GlassIconButton(
+                icon = Icons.Rounded.CalendarMonth,
+                contentDescription = "Past daily puzzles",
+                onClick = onOpenCalendar,
+                size = 38.dp,
+                iconSize = 18.dp
             )
         }
     }
 }
 
 @Composable
-private fun StatsLedgerStrip(
+private fun StatsGlassStrip(
     totalWon: Int,
     winRatePercent: Int,
     currentStreak: Int,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(6.dp)
-    Row(
+    val glass = LocalGlassPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.98f else 1f,
+        animationSpec = GlassMotion.pressSpring(),
+        label = "stats_strip_press"
+    )
+
+    GlassCard(
+        cornerRadius = 22.dp,
+        elevated = false,
+        shadowElevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .clickable(onClick = onClick)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
     ) {
-        LedgerMetricCell("Solved", totalWon.toString(), Modifier.weight(1f))
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        LedgerMetricCell("Win rate", "$winRatePercent%", Modifier.weight(1f))
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        LedgerMetricCell("Streak", currentStreak.toString(), Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .padding(vertical = 4.dp)
+        ) {
+            MetricGlassCell("Solved", totalWon.toString(), Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .width(0.75.dp)
+                    .fillMaxHeight()
+                    .background(glass.divider)
+            )
+            MetricGlassCell("Win rate", "$winRatePercent%", Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .width(0.75.dp)
+                    .fillMaxHeight()
+                    .background(glass.divider)
+            )
+            MetricGlassCell("Streak", currentStreak.toString(), Modifier.weight(1f))
+        }
     }
 }
 
 @Composable
-private fun LedgerMetricCell(
+private fun MetricGlassCell(
     label: String,
     value: String,
     modifier: Modifier = Modifier
@@ -479,115 +583,137 @@ private fun LedgerMetricCell(
 }
 
 @Composable
-private fun DifficultyLedgerSection(
+private fun DifficultyGlassSection(
     selectedDifficulty: Difficulty,
     perDifficultyStats: List<DifficultyStats>,
     onSelectDifficulty: (Difficulty) -> Unit,
     onStartNewGame: () -> Unit
 ) {
-    val tableShape = RoundedCornerShape(6.dp)
+    val glass = LocalGlassPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            text = "Difficulty",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = "New game",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(tableShape)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, tableShape)
+        GlassCard(
+            cornerRadius = 24.dp,
+            elevated = false,
+            shadowElevation = 8.dp,
+            contentPadding = PaddingValues(6.dp)
         ) {
-            Difficulty.entries.forEachIndexed { index, difficulty ->
-                val isSelected = difficulty == selectedDifficulty
-                val bestTime = perDifficultyStats
-                    .firstOrNull { it.difficulty == difficulty }
-                    ?.bestTimeSeconds
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Difficulty.entries.forEachIndexed { index, difficulty ->
+                    val isSelected = difficulty == selectedDifficulty
+                    val bestTime = perDifficultyStats
+                        .firstOrNull { it.difficulty == difficulty }
+                        ?.bestTimeSeconds
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surface
-                        )
-                        .clickable { onSelectDifficulty(difficulty) }
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .background(
-                                    if (isSelected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant
-                                )
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = difficulty.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        )
-                    }
+                    val rowBg by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.22f else 0.13f)
+                        } else {
+                            Color.Transparent
+                        },
+                        animationSpec = GlassMotion.colorSpring(),
+                        label = "diff_row_bg"
+                    )
 
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(rowBg)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onSelectDifficulty(difficulty) }
+                            )
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${difficulty.minClues}–${difficulty.maxClues} clues",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = bestTime?.let { "Best ${formatDurationSeconds(it)}" } ?: "—",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isSelected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
-                        )
-                    }
-                }
+                            Column {
+                                Text(
+                                    text = difficulty.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                                Text(
+                                    text = difficulty.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
 
-                if (index < Difficulty.entries.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = bestTime?.let { "Best ${formatDurationSeconds(it)}" } ?: "—",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            Text(
+                                text = "${difficulty.minClues}–${difficulty.maxClues} clues",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (index < Difficulty.entries.lastIndex) {
+                        GlassDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                    }
                 }
             }
         }
 
-        Button(
+        GlassPrimaryButton(
+            text = "Start ${selectedDifficulty.label.lowercase(Locale.US)} game",
             onClick = onStartNewGame,
-            shape = RoundedCornerShape(6.dp),
-            contentPadding = PaddingValues(vertical = 16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
+            height = 56.dp,
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "Start ${selectedDifficulty.label.lowercase(Locale.US)} game",
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
+        )
     }
 }
 
-@Preview(showBackground = true, name = "Home - Swiss Print Light")
+@Preview(showBackground = true, name = "Home - Liquid Glass Light")
 @Composable
 private fun HomeScreenWarmPaperPreview() {
-    KansoSudokuTheme(editorialTheme = EditorialTheme.WARM_PAPER) {
+    KansoSudokuTheme(editorialTheme = EditorialTheme.SLATE_INK) {
         HomeScreen(
             state = PreviewSampleData.sampleHomeState,
             onSelectDifficulty = {},
@@ -602,7 +728,7 @@ private fun HomeScreenWarmPaperPreview() {
     }
 }
 
-@Preview(showBackground = true, name = "Home - OLED Night")
+@Preview(showBackground = true, name = "Home - Liquid Glass Dark")
 @Composable
 private fun HomeScreenOledPreview() {
     KansoSudokuTheme(editorialTheme = EditorialTheme.OLED_NIGHT) {

@@ -1,9 +1,9 @@
 package com.atelier.sudoku.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -19,7 +19,7 @@ private fun instrument(weight: FontWeight) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))
 )
 
-/** Instrument Sans (variable, bundled) in the weights the UI actually uses. */
+/** Clean iOS-style geometric sans-serif (bundled Instrument Sans variable font). */
 val KansoFontFamily = FontFamily(
     instrument(FontWeight.Normal),
     instrument(FontWeight.Medium),
@@ -37,57 +37,60 @@ private val CenteredLineHeightStyle = LineHeightStyle(
 )
 
 /**
- * Clean geometric/neo-grotesque Swiss print typographic scale with `includeFontPadding = false`
- * and tabular numerals (`tnum`) for crisp alignment across grids, timers, and ledgers.
+ * Refined iOS-inspired sans-serif typographic scale with tight letter tracking, clear hierarchy,
+ * and tabular numerals (`tnum`) for timers, stats, and numeric alignment.
  */
 val KansoTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = KansoFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 30.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp,
+        fontSize = 32.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.8).sp,
         platformStyle = TightOpticalPlatformStyle
     ),
     headlineMedium = TextStyle(
         fontFamily = KansoFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.4).sp,
+        lineHeight = 31.sp,
+        letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle
     ),
     headlineSmall = TextStyle(
         fontFamily = KansoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 25.sp,
-        letterSpacing = (-0.2).sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 21.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.35).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle
     ),
     titleLarge = TextStyle(
         fontFamily = KansoFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 23.sp,
+        letterSpacing = (-0.25).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle
     ),
     titleMedium = TextStyle(
         fontFamily = KansoFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontSize = 16.sp,
+        lineHeight = 21.sp,
+        letterSpacing = (-0.18).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle
     ),
     titleSmall = TextStyle(
         fontFamily = KansoFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+        letterSpacing = (-0.12).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle
     ),
@@ -96,6 +99,7 @@ val KansoTypography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 21.sp,
+        letterSpacing = (-0.12).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle
     ),
@@ -103,44 +107,46 @@ val KansoTypography = Typography(
         fontFamily = KansoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 19.sp,
+        lineHeight = 20.sp,
+        letterSpacing = (-0.1).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle
     ),
     bodySmall = TextStyle(
         fontFamily = KansoFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        letterSpacing = (-0.06).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle
     ),
     labelLarge = TextStyle(
         fontFamily = KansoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        letterSpacing = (-0.1).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle,
         lineHeightStyle = CenteredLineHeightStyle
     ),
     labelMedium = TextStyle(
         fontFamily = KansoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.2.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        lineHeight = 15.sp,
+        letterSpacing = (-0.05).sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle,
         lineHeightStyle = CenteredLineHeightStyle
     ),
     labelSmall = TextStyle(
         fontFamily = KansoFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 10.sp,
-        lineHeight = 12.sp,
-        letterSpacing = 0.2.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
         platformStyle = TightOpticalPlatformStyle,
         lineHeightStyle = CenteredLineHeightStyle

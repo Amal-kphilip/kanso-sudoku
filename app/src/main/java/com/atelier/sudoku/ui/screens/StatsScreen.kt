@@ -1,41 +1,38 @@
 package com.atelier.sudoku.ui.screens
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -47,11 +44,17 @@ import com.atelier.sudoku.data.repository.DifficultyStats
 import com.atelier.sudoku.domain.model.Difficulty
 import com.atelier.sudoku.ui.components.DailyCalendarCard
 import com.atelier.sudoku.ui.preview.PreviewSampleData
+import com.atelier.sudoku.ui.theme.GlassCard
+import com.atelier.sudoku.ui.theme.GlassDivider
+import com.atelier.sudoku.ui.theme.GlassIconButton
+import com.atelier.sudoku.ui.theme.GlassMotion
+import com.atelier.sudoku.ui.theme.GlassSegmentedControl
 import com.atelier.sudoku.ui.theme.KansoSudokuTheme
+import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
+import com.atelier.sudoku.ui.theme.LocalGlassPalette
 import com.atelier.sudoku.ui.util.formatDurationSeconds
 import com.atelier.sudoku.ui.viewmodel.StatsUiState
 import java.time.YearMonth
-import java.util.Locale
 
 @Composable
 fun StatsScreen(
@@ -65,133 +68,117 @@ fun StatsScreen(
     val activeDiffStats = overview.perDifficulty
         .firstOrNull { it.difficulty == state.selectedDifficulty }
         ?: DifficultyStats(state.selectedDifficulty, 0, 0, 0, null, null, 0)
+    val glass = LocalGlassPalette.current
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
+    LiquidGlassBackdrop(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
+            // Floating Glass Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back"
-                    )
-                }
+                GlassIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    onClick = onBack,
+                    size = 42.dp,
+                    iconSize = 20.dp
+                )
                 Text(
                     text = "Statistics",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // 1. 4-Cell Swiss Ledger
-                val shape = RoundedCornerShape(6.dp)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                // 1. 2x2 Frosted Overview Grid
+                GlassCard(
+                    cornerRadius = 26.dp,
+                    elevated = true,
+                    withFrostLayer = true,
+                    shadowElevation = 10.dp
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
-                    ) {
-                        StatsCell("Won / played", "${overview.totalWon}/${overview.totalPlayed}", null, Modifier.weight(1f))
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        StatsCell("Win rate", "${overview.overallWinRatePercent}%", null, Modifier.weight(1f))
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
-                    ) {
-                        StatsCell("Win streak", "${overview.currentWinStreak}", "Best ${overview.bestWinStreak}", Modifier.weight(1f))
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        StatsCell("Daily streak", "${overview.currentDailyStreak}", "Best ${overview.bestDailyStreak}", Modifier.weight(1f))
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                        ) {
+                            StatsGlassCell("Won / played", "${overview.totalWon}/${overview.totalPlayed}", null, Modifier.weight(1f))
+                            Box(
+                                modifier = Modifier
+                                    .padding(vertical = 12.dp)
+                                    .width(0.75.dp)
+                                    .fillMaxHeight()
+                                    .background(glass.divider)
+                            )
+                            StatsGlassCell("Win rate", "${overview.overallWinRatePercent}%", null, Modifier.weight(1f))
+                        }
+                        GlassDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                        ) {
+                            StatsGlassCell("Win streak", "${overview.currentWinStreak}", "Best ${overview.bestWinStreak}", Modifier.weight(1f))
+                            Box(
+                                modifier = Modifier
+                                    .padding(vertical = 12.dp)
+                                    .width(0.75.dp)
+                                    .fillMaxHeight()
+                                    .background(glass.divider)
+                            )
+                            StatsGlassCell("Daily streak", "${overview.currentDailyStreak}", "Best ${overview.bestDailyStreak}", Modifier.weight(1f))
+                        }
                     }
                 }
 
-                // 2. Segmented Tier Breakdown
+                // 2. Difficulty Breakdown with Spring-Gliding Glass Segmented Control
                 Text(
                     text = "By difficulty",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .clip(shape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                ) {
-                    Difficulty.entries.forEachIndexed { idx, diff ->
-                        val selected = diff == state.selectedDifficulty
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.surface
-                                )
-                                .clickable { onSelectDifficulty(diff) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = diff.label.take(3),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.surface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            )
-                        }
-                        if (idx < Difficulty.entries.lastIndex) {
-                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
-                    }
-                }
+                GlassSegmentedControl(
+                    items = Difficulty.entries,
+                    selectedItem = state.selectedDifficulty,
+                    itemLabel = { it.label.take(3) },
+                    onSelect = onSelectDifficulty
+                )
 
-                DifficultyDetailLedger(stats = activeDiffStats)
+                DifficultyDetailGlassCard(stats = activeDiffStats)
 
-                // 3. Win Rate Bar Table
-                WinRateBarChartCard(perDifficulty = overview.perDifficulty)
+                // 3. Win Rate Bar Glass Card
+                WinRateGlassChartCard(perDifficulty = overview.perDifficulty)
 
-                // 4. Recent Solve Pace
+                // 4. Recent Solve Times Trend Card
                 if (overview.recentWinTimesSeconds.size >= 2) {
-                    RecentTimesTrendCard(timesSeconds = overview.recentWinTimesSeconds)
+                    RecentTimesGlassCard(timesSeconds = overview.recentWinTimesSeconds)
                 }
 
-                // 5. Monthly Calendar
+                // 5. Monthly Daily Calendar
                 Text(
                     text = "Daily puzzles",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
                 DailyCalendarCard(
                     yearMonth = state.displayedMonth,
@@ -201,20 +188,20 @@ fun StatsScreen(
                     onNextMonth = { onShiftMonth(1) }
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
             }
         }
     }
 }
 
 @Composable
-private fun StatsCell(
+private fun StatsGlassCell(
     label: String,
     value: String,
     sub: String?,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.padding(14.dp)) {
+    Column(modifier = modifier.padding(16.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
@@ -235,7 +222,11 @@ private fun StatsCell(
                 Text(
                     text = sub,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }
@@ -243,45 +234,69 @@ private fun StatsCell(
 }
 
 @Composable
-private fun DifficultyDetailLedger(stats: DifficultyStats) {
-    val shape = RoundedCornerShape(6.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+private fun DifficultyDetailGlassCard(stats: DifficultyStats) {
+    val glass = LocalGlassPalette.current
+    GlassCard(
+        cornerRadius = 24.dp,
+        elevated = false,
+        shadowElevation = 6.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            MiniStatCell("Best time", stats.bestTimeSeconds?.let { formatDurationSeconds(it) } ?: "—", Modifier.weight(1f))
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MiniStatCell("Avg time", stats.averageTimeSeconds?.let { formatDurationSeconds(it) } ?: "—", Modifier.weight(1f))
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MiniStatCell("Clean wins", stats.flawlessWins.toString(), Modifier.weight(1f))
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            MiniStatCell("Played", stats.gamesPlayed.toString(), Modifier.weight(1f))
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MiniStatCell("Won", stats.gamesWon.toString(), Modifier.weight(1f))
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MiniStatCell("Rate", "${stats.winRatePercent}%", Modifier.weight(1f))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+            ) {
+                MiniGlassStatCell("Best time", stats.bestTimeSeconds?.let { formatDurationSeconds(it) } ?: "—", Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 12.dp)
+                        .width(0.75.dp)
+                        .fillMaxHeight()
+                        .background(glass.divider)
+                )
+                MiniGlassStatCell("Avg time", stats.averageTimeSeconds?.let { formatDurationSeconds(it) } ?: "—", Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 12.dp)
+                        .width(0.75.dp)
+                        .fillMaxHeight()
+                        .background(glass.divider)
+                )
+                MiniGlassStatCell("Clean wins", stats.flawlessWins.toString(), Modifier.weight(1f))
+            }
+            GlassDivider(modifier = Modifier.padding(horizontal = 14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+            ) {
+                MiniGlassStatCell("Played", stats.gamesPlayed.toString(), Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 12.dp)
+                        .width(0.75.dp)
+                        .fillMaxHeight()
+                        .background(glass.divider)
+                )
+                MiniGlassStatCell("Won", stats.gamesWon.toString(), Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 12.dp)
+                        .width(0.75.dp)
+                        .fillMaxHeight()
+                        .background(glass.divider)
+                )
+                MiniGlassStatCell("Rate", "${stats.winRatePercent}%", Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
-private fun MiniStatCell(label: String, value: String, modifier: Modifier = Modifier) {
+private fun MiniGlassStatCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.padding(vertical = 12.dp, horizontal = 10.dp),
+        modifier = modifier.padding(vertical = 14.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -299,58 +314,66 @@ private fun MiniStatCell(label: String, value: String, modifier: Modifier = Modi
 }
 
 @Composable
-private fun WinRateBarChartCard(perDifficulty: List<DifficultyStats>) {
-    val shape = RoundedCornerShape(6.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(
-            text = "Win rate",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun WinRateGlassChartCard(perDifficulty: List<DifficultyStats>) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.tertiary
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 
-        for (item in perDifficulty) {
-            val fraction by animateFloatAsState(
-                targetValue = (item.winRatePercent / 100f).coerceIn(0f, 1f),
-                animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
-                label = "bar_${item.difficulty.name}"
+    GlassCard(
+        cornerRadius = 24.dp,
+        elevated = false,
+        shadowElevation = 6.dp,
+        contentPadding = PaddingValues(18.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = "Win rate",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = item.difficulty.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${item.winRatePercent}% (${item.gamesWon}/${item.gamesPlayed})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                ) {
-                    if (fraction > 0f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(fraction)
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.primary)
+
+            for (item in perDifficulty) {
+                val fraction by animateFloatAsState(
+                    targetValue = (item.winRatePercent / 100f).coerceIn(0f, 1f),
+                    animationSpec = GlassMotion.sheetSpring(),
+                    label = "bar_${item.difficulty.name}"
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = item.difficulty.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        Text(
+                            text = "${item.winRatePercent}% (${item.gamesWon}/${item.gamesPlayed})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(CircleShape)
+                            .background(trackColor)
+                    ) {
+                        if (fraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(fraction)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(primary, secondary.copy(alpha = 0.85f))
+                                        )
+                                    )
+                            )
+                        }
                     }
                 }
             }
@@ -359,98 +382,127 @@ private fun WinRateBarChartCard(perDifficulty: List<DifficultyStats>) {
 }
 
 @Composable
-private fun RecentTimesTrendCard(timesSeconds: List<Long>) {
+private fun RecentTimesGlassCard(timesSeconds: List<Long>) {
     val lineColor = MaterialTheme.colorScheme.primary
-    val dotColor = MaterialTheme.colorScheme.onSurface
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-    val shape = RoundedCornerShape(6.dp)
+    val dotCenterColor = MaterialTheme.colorScheme.surface
+    val gridColor = LocalGlassPalette.current.divider
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .padding(14.dp)
+    GlassCard(
+        cornerRadius = 24.dp,
+        elevated = false,
+        shadowElevation = 6.dp,
+        contentPadding = PaddingValues(18.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Recent solve times",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "Latest ${formatDurationSeconds(timesSeconds.last())}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-        ) {
-            val maxVal = (timesSeconds.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
-            val minVal = (timesSeconds.minOrNull() ?: 0L).toFloat()
-            val span = (maxVal - minVal).coerceAtLeast(30f)
-
-            for (g in 0..2) {
-                val y = size.height * (g / 2f)
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, y),
-                    end = Offset(size.width, y),
-                    strokeWidth = 1.dp.toPx()
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Recent solve times",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Latest ${formatDurationSeconds(timesSeconds.last())}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = lineColor,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(lineColor.copy(alpha = 0.14f))
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 )
             }
 
-            val stepX = size.width / (timesSeconds.size - 1).coerceAtLeast(1)
-            val points = timesSeconds.mapIndexed { index, sec ->
-                val normalized = (sec.toFloat() - minVal) / span
-                val x = index * stepX
-                val y = size.height - (normalized * size.height * 0.82f + size.height * 0.09f)
-                Offset(x, y)
-            }
+            Spacer(modifier = Modifier.height(16.dp))
 
-            val path = Path().apply {
-                moveTo(points.first().x, points.first().y)
-                for (i in 1 until points.size) {
-                    lineTo(points[i].x, points[i].y)
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
+            ) {
+                val maxVal = (timesSeconds.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
+                val minVal = (timesSeconds.minOrNull() ?: 0L).toFloat()
+                val span = (maxVal - minVal).coerceAtLeast(30f)
+
+                for (g in 0..2) {
+                    val y = size.height * (g / 2f)
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1.dp.toPx()
+                    )
                 }
-            }
 
-            drawPath(
-                path = path,
-                color = lineColor,
-                style = Stroke(
-                    width = 2.dp.toPx(),
-                    cap = StrokeCap.Square,
-                    join = StrokeJoin.Miter
-                )
-            )
+                val stepX = size.width / (timesSeconds.size - 1).coerceAtLeast(1)
+                val points = timesSeconds.mapIndexed { index, sec ->
+                    val normalized = (sec.toFloat() - minVal) / span
+                    val x = index * stepX
+                    val y = size.height - (normalized * size.height * 0.78f + size.height * 0.11f)
+                    Offset(x, y)
+                }
 
-            for (pt in points) {
-                drawCircle(
-                    color = dotColor,
-                    radius = 3.5.dp.toPx(),
-                    center = pt
+                val linePath = Path().apply {
+                    moveTo(points.first().x, points.first().y)
+                    for (i in 1 until points.size) {
+                        val prev = points[i - 1]
+                        val curr = points[i]
+                        val midX = (prev.x + curr.x) / 2f
+                        cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
+                    }
+                }
+
+                val fillPath = Path().apply {
+                    addPath(linePath)
+                    lineTo(points.last().x, size.height)
+                    lineTo(points.first().x, size.height)
+                    close()
+                }
+
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            lineColor.copy(alpha = 0.28f),
+                            Color.Transparent
+                        )
+                    )
                 )
+
+                drawPath(
+                    path = linePath,
+                    color = lineColor,
+                    style = Stroke(
+                        width = 2.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+
+                for (pt in points) {
+                    drawCircle(
+                        color = lineColor,
+                        radius = 4.5.dp.toPx(),
+                        center = pt
+                    )
+                    drawCircle(
+                        color = dotCenterColor,
+                        radius = 2.dp.toPx(),
+                        center = pt
+                    )
+                }
             }
         }
     }
 }
 
-@Preview(showBackground = true, name = "Stats Screen - Swiss Print")
+@Preview(showBackground = true, name = "Stats Screen - Liquid Glass")
 @Composable
 private fun StatsScreenPreview() {
-    KansoSudokuTheme(editorialTheme = EditorialTheme.WARM_PAPER) {
+    KansoSudokuTheme(editorialTheme = EditorialTheme.SLATE_INK) {
         StatsScreen(
             state = StatsUiState(
                 overview = PreviewSampleData.sampleStatsOverview,

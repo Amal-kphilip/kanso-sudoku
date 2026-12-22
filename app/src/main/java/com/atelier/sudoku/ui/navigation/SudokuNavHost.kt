@@ -25,6 +25,7 @@ import com.atelier.sudoku.ui.screens.HomeScreen
 import com.atelier.sudoku.ui.screens.SettingsContent
 import com.atelier.sudoku.ui.screens.SettingsScreen
 import com.atelier.sudoku.ui.screens.StatsScreen
+import com.atelier.sudoku.ui.theme.LocalGlassPalette
 import com.atelier.sudoku.ui.viewmodel.GameViewModel
 import com.atelier.sudoku.ui.viewmodel.HomeViewModel
 import com.atelier.sudoku.ui.viewmodel.SettingsViewModel
@@ -53,15 +54,16 @@ fun SudokuNavHost(
         factory = SettingsViewModel.factory(container.preferencesRepository)
     )
     val sharedPrefs by settingsViewModel.preferences.collectAsStateWithLifecycle()
+    val glass = LocalGlassPalette.current
 
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
-        modifier = modifier.background(MaterialTheme.colorScheme.background),
-        enterTransition = { fadeIn(animationSpec = tween(180, delayMillis = 40, easing = FastOutSlowInEasing)) },
-        exitTransition = { fadeOut(animationSpec = tween(120, easing = FastOutSlowInEasing)) },
-        popEnterTransition = { fadeIn(animationSpec = tween(180, delayMillis = 40, easing = FastOutSlowInEasing)) },
-        popExitTransition = { fadeOut(animationSpec = tween(120, easing = FastOutSlowInEasing)) }
+        modifier = modifier.background(glass.backdropBase),
+        enterTransition = { fadeIn(animationSpec = tween(200, delayMillis = 30, easing = FastOutSlowInEasing)) },
+        exitTransition = { fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) },
+        popEnterTransition = { fadeIn(animationSpec = tween(200, delayMillis = 30, easing = FastOutSlowInEasing)) },
+        popExitTransition = { fadeOut(animationSpec = tween(140, easing = FastOutSlowInEasing)) }
     ) {
         composable(Routes.HOME) {
             val homeViewModel: HomeViewModel = viewModel(
