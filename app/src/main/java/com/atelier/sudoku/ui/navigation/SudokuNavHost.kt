@@ -144,7 +144,7 @@ fun SudokuNavHost(
                 onToggleAutoFill = gameViewModel::onToggleAutoFill,
                 onToggleAutoFillPause = gameViewModel::toggleAutoFillPause,
                 onAutoFillNextStep = gameViewModel::stepAutoFillNext,
-                onToggleAutoFillSpeed = gameViewModel::toggleAutoFillSpeed,
+                onSelectAutoFillSpeed = gameViewModel::selectAutoFillSpeed,
                 onStopAutoFill = gameViewModel::stopAutoFill,
                 onSetPaused = gameViewModel::setPaused,
                 onNewPuzzle = { gameViewModel.startNewPuzzle() },

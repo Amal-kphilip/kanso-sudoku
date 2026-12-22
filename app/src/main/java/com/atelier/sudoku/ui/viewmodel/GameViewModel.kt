@@ -40,9 +40,15 @@ enum class InputMode {
     DIGIT_FIRST
 }
 
-enum class AutoFillSpeed(val label: String, val delayMs: Long) {
-    NORMAL("1x", 1_500L),
-    FAST("2x", 600L)
+enum class AutoFillSpeed(
+    val shortLabel: String,
+    val displayName: String,
+    val delayMs: Long
+) {
+    SLOW("0.5x", "Slow", 3_000L),
+    NORMAL("1x", "Normal", 1_800L),
+    FAST("2x", "Fast", 800L),
+    INSTANT("4x", "Instant", 250L)
 }
 
 data class AutoFillUiState(
@@ -535,20 +541,17 @@ class GameViewModel(
         }
     }
 
-    fun toggleAutoFillSpeed() {
-        val current = internalState.value.autoFill
-        val nextSpeed = if (current.speed == AutoFillSpeed.NORMAL) {
-            AutoFillSpeed.FAST
-        } else {
-            AutoFillSpeed.NORMAL
-        }
+    fun selectAutoFillSpeed(speed: AutoFillSpeed) {
         internalState.update {
-            it.copy(autoFill = it.autoFill.copy(speed = nextSpeed))
+            it.copy(autoFill = it.autoFill.copy(speed = speed))
         }
-        if (current.isActive && !current.isPaused) {
-            autoFillJob?.cancel()
-            launchAutoFillLoop(executeImmediately = false)
-        }
+    }
+
+    fun toggleAutoFillSpeed() {
+        val speeds = AutoFillSpeed.entries
+        val current = internalState.value.autoFill.speed
+        val next = speeds[(speeds.indexOf(current) + 1) % speeds.size]
+        selectAutoFillSpeed(next)
     }
 
     fun stopAutoFill() {
@@ -577,7 +580,20 @@ class GameViewModel(
                 if (!state.autoFill.isActive || state.autoFill.isPaused || state.isPaused || state.completionSummary != null) {
                     break
                 }
-                delay(state.autoFill.speed.delayMs)
+                // Reactive delay: dynamically reads the selected speed every 50ms so switching
+                // between 0.5x Slow (3s) and 4x Instant (0.25s) takes effect immediately.
+                var elapsedMs = 0L
+                while (isActive) {
+                    val live = internalState.value
+                    if (!live.autoFill.isActive || live.autoFill.isPaused || live.isPaused || live.completionSummary != null) {
+                        return@launch
+                    }
+                    val targetDelay = live.autoFill.speed.delayMs
+                    if (elapsedMs >= targetDelay) break
+                    val slice = minOf(50L, targetDelay - elapsedMs)
+                    delay(slice)
+                    elapsedMs += slice
+                }
                 val latest = internalState.value
                 if (!latest.autoFill.isActive || latest.autoFill.isPaused || latest.isPaused || latest.completionSummary != null) {
                     break
@@ -591,8 +607,12 @@ class GameViewModel(
     private suspend fun executeSingleAutoFillStep(): Boolean {
         val state = internalState.value
         val board = state.board ?: return false
-        if (state.isPaused || state.completionSummary != null || board.isSolved) {
+        if (state.isPaused || state.completionSummary != null) {
             stopAutoFill()
+            return false
+        }
+        if (board.isSolved) {
+            triggerPuzzleSolvedCleanly()
             return false
         }
 
@@ -600,7 +620,11 @@ class GameViewModel(
             AutoFillStepFinder.findNextStep(board)
         }
         if (step == null) {
-            stopAutoFill()
+            if (board.isSolved) {
+                triggerPuzzleSolvedCleanly()
+            } else {
+                stopAutoFill()
+            }
             return false
         }
 
@@ -623,56 +647,128 @@ class GameViewModel(
             return true
         }
 
-        val outcome = board.placeDigit(
+        // Route placement through the exact same board placement + completion pipeline as human input
+        val outcome = commitBoardPlacement(
+            board = board,
             position = step.target,
             digit = step.digit,
-            autoPruneNotes = true
-        )
-        if (!outcome.changed) {
+            autoPruneNotes = true,
+            autoFillStep = step
+        ) ?: run {
             stopAutoFill()
             return false
         }
 
-        val waveCells = outcome.waveCellsFrom(step.target)
+        val solved = outcome.puzzleSolved || outcome.board.isSolved
+        if (solved) {
+            // IMPORTANT: Do NOT cancel `autoFillJob` before finalizing! Launch finalization on
+            // `viewModelScope` and return `false` so the loop terminates naturally without
+            // throwing CancellationException inside finalizeGame().
+            triggerPuzzleSolvedCleanly()
+            return false
+        }
+
+        persistSnapshotAsync()
+        return true
+    }
+
+    /**
+     * Shared placement & validation core used by both manual digit taps and Auto-Fill steps.
+     * Returns null if the placement did not change the board.
+     */
+    private fun commitBoardPlacement(
+        board: SudokuBoard,
+        position: CellPosition,
+        digit: Int,
+        autoPruneNotes: Boolean,
+        autoFillStep: AutoFillStep? = null
+    ): com.atelier.sudoku.domain.model.PlacementOutcome? {
+        val state = internalState.value
+        val snapshot = board.snapshot()
+        val outcome = board.placeDigit(
+            position = position,
+            digit = digit,
+            autoPruneNotes = autoPruneNotes
+        )
+        if (!outcome.changed) return null
+
+        val wasEraseToggle = outcome.board.cellAt(position).value == 0
+        if (wasEraseToggle) {
+            feedbackController.onPencilOrUndo()
+            internalState.update {
+                it.copy(
+                    board = outcome.board,
+                    undoStack = it.undoStack + snapshot,
+                    activeHint = null
+                )
+            }
+            return outcome
+        }
+
+        val isCorrect = outcome.isValidAgainstRules && outcome.matchesSolution
+        val nextMistakes = if (isCorrect) state.mistakes else state.mistakes + 1
+        val nextStreak = if (isCorrect) state.validStreak + 1 else 0
+        val solved = outcome.puzzleSolved || outcome.board.isSolved
+
+        val waveCells = if (isCorrect) outcome.waveCellsFrom(position) else emptyList()
         val waveSignal = if (waveCells.isNotEmpty()) {
             CompletionWaveSignal(
                 orderedCells = waveCells,
-                isFullPuzzle = outcome.puzzleSolved,
+                isFullPuzzle = solved,
                 triggerId = ++signalCounter
             )
         } else null
 
         when {
-            outcome.puzzleSolved -> feedbackController.onPuzzleSolved()
+            solved -> feedbackController.onPuzzleSolved()
             waveCells.isNotEmpty() -> feedbackController.onUnitComplete()
-            else -> feedbackController.onValidPlacement(streakIndex = state.validStreak)
+            isCorrect -> feedbackController.onValidPlacement(streakIndex = state.validStreak)
+            else -> feedbackController.onMistake()
+        }
+
+        val nextLockedDigit = if (state.inputMode == InputMode.DIGIT_FIRST &&
+            state.lockedDigit != null &&
+            outcome.board.isDigitComplete(state.lockedDigit)
+        ) {
+            (1..9).firstOrNull { !outcome.board.isDigitComplete(it) }
+        } else {
+            state.lockedDigit
         }
 
         internalState.update {
             it.copy(
                 board = outcome.board,
                 undoStack = it.undoStack + snapshot,
-                selectedCell = step.target,
-                validStreak = it.validStreak + 1,
+                selectedCell = if (autoFillStep != null) position else it.selectedCell,
+                lockedDigit = nextLockedDigit,
+                mistakes = nextMistakes,
+                validStreak = nextStreak,
                 activeHint = null,
-                autoFill = if (outcome.puzzleSolved) {
-                    AutoFillUiState(speed = it.autoFill.speed)
-                } else {
-                    it.autoFill.copy(currentStep = step)
+                autoFill = when {
+                    solved -> AutoFillUiState(speed = it.autoFill.speed)
+                    autoFillStep != null -> it.autoFill.copy(currentStep = autoFillStep)
+                    else -> it.autoFill
                 },
-                popSignal = CellAnimationSignal(step.target, ++signalCounter),
+                popSignal = if (isCorrect) CellAnimationSignal(position, ++signalCounter) else it.popSignal,
+                shakeSignal = if (!isCorrect) CellAnimationSignal(position, ++signalCounter) else it.shakeSignal,
                 completionWave = waveSignal ?: it.completionWave
             )
         }
 
-        if (outcome.puzzleSolved) {
-            autoFillJob?.cancel()
-            autoFillJob = null
+        return outcome
+    }
+
+    /**
+     * Dismisses Auto-Fill cleanly and triggers the Solved / Victory flow on [viewModelScope]
+     * so it can never be aborted by Auto-Fill coroutine cancellation.
+     */
+    private fun triggerPuzzleSolvedCleanly() {
+        autoFillJob = null
+        internalState.update {
+            it.copy(autoFill = AutoFillUiState(speed = it.autoFill.speed))
+        }
+        viewModelScope.launch {
             finalizeGame(won = true)
-            return false
-        } else {
-            persistSnapshotAsync()
-            return true
         }
     }
 
@@ -745,80 +841,28 @@ class GameViewModel(
     ) {
         viewModelScope.launch {
             val prefs = uiState.value.preferences
-            val state = internalState.value
-            val board = state.board ?: return@launch
+            val board = internalState.value.board ?: return@launch
 
-            val snapshot = board.snapshot()
-            val outcome = board.placeDigit(
+            val outcome = commitBoardPlacement(
+                board = board,
                 position = position,
                 digit = digit,
-                autoPruneNotes = prefs.autoPruneNotes || forceValueMode
-            )
-            if (!outcome.changed) return@launch
+                autoPruneNotes = prefs.autoPruneNotes || forceValueMode,
+                autoFillStep = null
+            ) ?: return@launch
 
             val wasEraseToggle = outcome.board.cellAt(position).value == 0
             if (wasEraseToggle) {
-                feedbackController.onPencilOrUndo()
-                internalState.update {
-                    it.copy(
-                        board = outcome.board,
-                        undoStack = it.undoStack + snapshot,
-                        activeHint = null
-                    )
-                }
                 persistSnapshotAsync()
                 return@launch
             }
 
-            val isCorrect = outcome.isValidAgainstRules && outcome.matchesSolution
-            val nextMistakes = if (isCorrect) state.mistakes else state.mistakes + 1
-            val nextStreak = if (isCorrect) state.validStreak + 1 else 0
+            val solved = outcome.puzzleSolved || outcome.board.isSolved
+            val currentMistakes = internalState.value.mistakes
 
-            val waveCells = if (isCorrect) outcome.waveCellsFrom(position) else emptyList()
-            val waveSignal = if (waveCells.isNotEmpty()) {
-                CompletionWaveSignal(
-                    orderedCells = waveCells,
-                    isFullPuzzle = outcome.puzzleSolved,
-                    triggerId = ++signalCounter
-                )
-            } else null
-
-            // Audio & haptic feedback routing
-            when {
-                outcome.puzzleSolved -> feedbackController.onPuzzleSolved()
-                waveCells.isNotEmpty() -> feedbackController.onUnitComplete()
-                isCorrect -> feedbackController.onValidPlacement(streakIndex = state.validStreak)
-                else -> feedbackController.onMistake()
-            }
-
-            // Auto-advance locked digit in Digit-First mode when all 9 are placed
-            val nextLockedDigit = if (state.inputMode == InputMode.DIGIT_FIRST &&
-                state.lockedDigit != null &&
-                outcome.board.isDigitComplete(state.lockedDigit)
-            ) {
-                (1..9).firstOrNull { !outcome.board.isDigitComplete(it) }
-            } else {
-                state.lockedDigit
-            }
-
-            internalState.update {
-                it.copy(
-                    board = outcome.board,
-                    undoStack = it.undoStack + snapshot,
-                    lockedDigit = nextLockedDigit,
-                    mistakes = nextMistakes,
-                    validStreak = nextStreak,
-                    activeHint = null,
-                    popSignal = if (isCorrect) CellAnimationSignal(position, ++signalCounter) else it.popSignal,
-                    shakeSignal = if (!isCorrect) CellAnimationSignal(position, ++signalCounter) else it.shakeSignal,
-                    completionWave = waveSignal ?: it.completionWave
-                )
-            }
-
-            // Check win or optional mistake-limit loss
-            if (outcome.puzzleSolved) {
+            if (solved) {
                 finalizeGame(won = true)
-            } else if (prefs.mistakeLimitEnabled && nextMistakes >= prefs.maxMistakes) {
+            } else if (prefs.mistakeLimitEnabled && currentMistakes >= prefs.maxMistakes) {
                 finalizeGame(won = false)
             } else {
                 persistSnapshotAsync()

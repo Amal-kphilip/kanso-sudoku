@@ -101,6 +101,7 @@ import com.atelier.sudoku.ui.theme.LiquidGlassBackdrop
 import com.atelier.sudoku.ui.theme.LocalGlassPalette
 import com.atelier.sudoku.ui.theme.liquidGlassSurface
 import com.atelier.sudoku.ui.util.formatDurationSeconds
+import com.atelier.sudoku.ui.viewmodel.AutoFillSpeed
 import com.atelier.sudoku.ui.viewmodel.AutoFillUiState
 import com.atelier.sudoku.ui.viewmodel.GameCompletionSummary
 import com.atelier.sudoku.ui.viewmodel.GameUiState
@@ -129,7 +130,7 @@ fun GameScreen(
     onToggleAutoFill: () -> Unit = {},
     onToggleAutoFillPause: () -> Unit = {},
     onAutoFillNextStep: () -> Unit = {},
-    onToggleAutoFillSpeed: () -> Unit = {},
+    onSelectAutoFillSpeed: (AutoFillSpeed) -> Unit = {},
     onStopAutoFill: () -> Unit = {},
     onSetPaused: (Boolean) -> Unit,
     onNewPuzzle: () -> Unit,
@@ -374,7 +375,7 @@ fun GameScreen(
                             autoFill = state.autoFill,
                             onTogglePause = onToggleAutoFillPause,
                             onNextStep = onAutoFillNextStep,
-                            onToggleSpeed = onToggleAutoFillSpeed,
+                            onSelectSpeed = onSelectAutoFillSpeed,
                             onStop = onStopAutoFill
                         )
                     }
@@ -430,7 +431,7 @@ private fun AutoFillExplanationGlassPill(
     autoFill: AutoFillUiState,
     onTogglePause: () -> Unit,
     onNextStep: () -> Unit,
-    onToggleSpeed: () -> Unit,
+    onSelectSpeed: (AutoFillSpeed) -> Unit,
     onStop: () -> Unit
 ) {
     val glass = LocalGlassPalette.current
@@ -443,12 +444,12 @@ private fun AutoFillExplanationGlassPill(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Row 1: Technique badge + Target + Playback buttons (Pause/Resume, Next, Stop)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left: Technique badge + status
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -477,32 +478,10 @@ private fun AutoFillExplanationGlassPill(
                     }
                 }
 
-                // Right: Speed (1x/2x), Pause/Resume, Next Step, Stop
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Speed toggle pill
-                    Box(
-                        modifier = Modifier
-                            .height(30.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (glass.isDark) Color.White.copy(alpha = 0.11f)
-                                else Color.Black.copy(alpha = 0.07f)
-                            )
-                            .clickable(onClick = onToggleSpeed)
-                            .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = autoFill.speed.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
                     MiniPlaybackButton(
                         icon = if (autoFill.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                         contentDescription = if (autoFill.isPaused) "Resume auto-fill" else "Pause auto-fill",
@@ -527,7 +506,7 @@ private fun AutoFillExplanationGlassPill(
                 }
             }
 
-            // Plain-English explanation text with smooth crossfade per step
+            // Row 2: Plain-English explanation text
             AnimatedContent(
                 targetState = step?.explanation ?: "Finding the next logical move…",
                 transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
@@ -540,6 +519,53 @@ private fun AutoFillExplanationGlassPill(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            // Row 3: Explicit 4-Speed Selector Pill (Slow 0.5x | Normal 1x | Fast 2x | Instant 4x)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(glass.controlTrack)
+                    .padding(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                AutoFillSpeed.entries.forEach { speed ->
+                    val selected = autoFill.speed == speed
+                    val pillBg by animateColorAsState(
+                        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        animationSpec = GlassMotion.colorSpring(),
+                        label = "speed_pill_bg_${speed.name}"
+                    )
+                    val pillFg by animateColorAsState(
+                        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = GlassMotion.colorSpring(),
+                        label = "speed_pill_fg_${speed.name}"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(28.dp)
+                            .clip(CircleShape)
+                            .background(pillBg)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onSelectSpeed(speed) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${speed.displayName} ${speed.shortLabel}",
+                            fontSize = 10.sp,
+                            fontFamily = KansoFontFamily,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = pillFg,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }

@@ -29,8 +29,8 @@ data class SudokuBoardColors(
 )
 
 /**
- * Adaptive Liquid Glass material tokens paired with 5 organic Lava Lamp wax blob colors:
- * - Ultra-translucent fills (White 0.075–0.12 in Dark Mode; 0.58–0.74 in Light Mode)
+ * Adaptive Liquid Glass material tokens paired with 5 high-contrast luminous Lava Lamp wax blobs:
+ * - Genuinely translucent glass fills (White 0.08–0.13 in Dark Mode; 0.50–0.65 in Light Mode)
  * - Deep obsidian (#090B10) / warm alabaster (#F4F6FA) canvases
  * - Crisp 1dp vertical specular rim light (bright white top -> near-transparent bottom)
  */
@@ -74,7 +74,7 @@ val LocalGlassPalette = staticCompositionLocalOf {
     WarmPaperLightGlass
 }
 
-// ---------------- 1. WARM PAPER (Alabaster Pastel Lava / Obsidian Emerald-Cobalt-Amber Lava) ----------------
+// ---------------- 1. WARM PAPER (Luminous Pastel Lava / Bioluminescent Obsidian Lava) ----------------
 
 val WarmPaperLightScheme: ColorScheme = lightColorScheme(
     primary = Color(0xFF0C6B52),
@@ -94,7 +94,7 @@ val WarmPaperLightScheme: ColorScheme = lightColorScheme(
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF141311),
     surfaceVariant = Color(0xFFEAE6DF),
-    onSurfaceVariant = Color(0xFF4F4942),
+    onSurfaceVariant = Color(0xFF47423B),
     outline = Color(0xFF8C847A),
     outlineVariant = Color(0xFFD5CEC3),
     error = Color(0xFFD63224),
@@ -106,15 +106,15 @@ val WarmPaperLightScheme: ColorScheme = lightColorScheme(
 val WarmPaperLightGlass = GlassPalette(
     isDark = false,
     backdropBase = Color(0xFFF4F6FA),
-    lavaBlob0 = Color(0xFF87CCF9), // soft sky blue
-    lavaBlob1 = Color(0xFFFBBFA0), // soft peach
-    lavaBlob2 = Color(0xFFC9BAFA), // pale lavender
-    lavaBlob3 = Color(0xFF8EE2C6), // soft seafoam mint
-    lavaBlob4 = Color(0xFFF9D8B0), // warm sunlit apricot
-    surfaceFill = Color.White.copy(alpha = 0.58f),
-    interactiveFill = Color.White.copy(alpha = 0.72f),
+    lavaBlob0 = Color(0xFF47A6FF), // clear sky blue
+    lavaBlob1 = Color(0xFFFF8C5E), // luminous soft peach
+    lavaBlob2 = Color(0xFF9C7DFF), // vivid pastel lavender
+    lavaBlob3 = Color(0xFF3EDBBE), // fresh seafoam aqua
+    lavaBlob4 = Color(0xFFFFB25E), // warm sunlit apricot
+    surfaceFill = Color.White.copy(alpha = 0.50f),
+    interactiveFill = Color.White.copy(alpha = 0.65f),
     modalFill = Color.White.copy(alpha = 0.80f),
-    controlTrack = Color.Black.copy(alpha = 0.075f),
+    controlTrack = Color.Black.copy(alpha = 0.08f),
     specularRimTop = Color.White.copy(alpha = 0.92f),
     specularRimMid = Color.White.copy(alpha = 0.42f),
     specularRimBottom = Color.White.copy(alpha = 0.14f),
@@ -125,14 +125,14 @@ val WarmPaperLightGlass = GlassPalette(
 )
 
 val WarmPaperLightBoardColors = SudokuBoardColors(
-    boardSurface = Color.White.copy(alpha = 0.62f),
+    boardSurface = Color.White.copy(alpha = 0.54f),
     gridHairline = Color.Black.copy(alpha = 0.12f),
     subgridBorder = Color.Black.copy(alpha = 0.44f),
-    outerBorder = Color.White.copy(alpha = 0.70f),
+    outerBorder = Color.White.copy(alpha = 0.72f),
     givenText = Color(0xFF141210),
     playerText = Color(0xFF0A664E),
-    noteText = Color(0xFF524B43),
-    selectedCellFill = Color(0x360C6B52),
+    noteText = Color(0xFF49423A),
+    selectedCellFill = Color(0x380C6B52),
     selectedCellStroke = Color(0xFF0C6B52),
     peerZoneFill = Color.Black.copy(alpha = 0.045f),
     matchingDigitFill = Color(0xFF0C6B52),
@@ -172,15 +172,15 @@ val WarmPaperDarkScheme: ColorScheme = darkColorScheme(
 val WarmPaperDarkGlass = GlassPalette(
     isDark = true,
     backdropBase = Color(0xFF090B10),
-    lavaBlob0 = Color(0xFF1A4FD6), // deep cobalt
-    lavaBlob1 = Color(0xFF4725B8), // glowing indigo
-    lavaBlob2 = Color(0xFF832D85), // warm violet
-    lavaBlob3 = Color(0xFFB35E24), // subtle amber
-    lavaBlob4 = Color(0xFF0E7A66), // bioluminescent teal
-    surfaceFill = Color.White.copy(alpha = 0.075f),
-    interactiveFill = Color.White.copy(alpha = 0.12f),
+    lavaBlob0 = Color(0xFF2E7CFF), // luminous cobalt
+    lavaBlob1 = Color(0xFF7B4DFF), // electric indigo
+    lavaBlob2 = Color(0xFFD946EF), // glowing warm violet
+    lavaBlob3 = Color(0xFFFF8833), // luminous amber
+    lavaBlob4 = Color(0xFF14D9C6), // bioluminescent teal
+    surfaceFill = Color.White.copy(alpha = 0.08f),
+    interactiveFill = Color.White.copy(alpha = 0.13f),
     modalFill = Color(0xBA0F131E),
-    controlTrack = Color.White.copy(alpha = 0.065f),
+    controlTrack = Color.White.copy(alpha = 0.07f),
     specularRimTop = Color.White.copy(alpha = 0.45f),
     specularRimMid = Color.White.copy(alpha = 0.14f),
     specularRimBottom = Color.White.copy(alpha = 0.05f),
@@ -191,7 +191,7 @@ val WarmPaperDarkGlass = GlassPalette(
 )
 
 val WarmPaperDarkBoardColors = SudokuBoardColors(
-    boardSurface = Color.White.copy(alpha = 0.07f),
+    boardSurface = Color.White.copy(alpha = 0.08f),
     gridHairline = Color.White.copy(alpha = 0.12f),
     subgridBorder = Color.White.copy(alpha = 0.36f),
     outerBorder = Color.White.copy(alpha = 0.32f),
@@ -237,14 +237,14 @@ val SlateInkLightScheme: ColorScheme = lightColorScheme(
 val SlateInkLightGlass = GlassPalette(
     isDark = false,
     backdropBase = Color(0xFFF4F6FA),
-    lavaBlob0 = Color(0xFF8BC4FF), // sky blue
-    lavaBlob1 = Color(0xFFC8B6FF), // pale lavender
-    lavaBlob2 = Color(0xFFFBC4A6), // soft peach
-    lavaBlob3 = Color(0xFF93E6F4), // cool ice aqua
-    lavaBlob4 = Color(0xFFE2C3FC), // soft orchid mist
-    surfaceFill = Color.White.copy(alpha = 0.58f),
-    interactiveFill = Color.White.copy(alpha = 0.74f),
-    modalFill = Color.White.copy(alpha = 0.82f),
+    lavaBlob0 = Color(0xFF4CA8FF), // vivid sky blue
+    lavaBlob1 = Color(0xFF9F85FF), // clear lavender
+    lavaBlob2 = Color(0xFFFF9166), // warm soft peach
+    lavaBlob3 = Color(0xFF42E0EC), // bright ice aqua
+    lavaBlob4 = Color(0xFFFF82B8), // luminous pastel rose
+    surfaceFill = Color.White.copy(alpha = 0.50f),
+    interactiveFill = Color.White.copy(alpha = 0.65f),
+    modalFill = Color.White.copy(alpha = 0.80f),
     controlTrack = Color(0x160F2342),
     specularRimTop = Color.White.copy(alpha = 0.94f),
     specularRimMid = Color.White.copy(alpha = 0.44f),
@@ -256,14 +256,14 @@ val SlateInkLightGlass = GlassPalette(
 )
 
 val SlateInkLightBoardColors = SudokuBoardColors(
-    boardSurface = Color.White.copy(alpha = 0.64f),
+    boardSurface = Color.White.copy(alpha = 0.54f),
     gridHairline = Color(0xFF0F172A).copy(alpha = 0.12f),
     subgridBorder = Color(0xFF0F172A).copy(alpha = 0.44f),
     outerBorder = Color.White.copy(alpha = 0.72f),
     givenText = Color(0xFF0C1320),
     playerText = Color(0xFF0066E6),
     noteText = Color(0xFF4A5A72),
-    selectedCellFill = Color(0x33007AFF),
+    selectedCellFill = Color(0x36007AFF),
     selectedCellStroke = Color(0xFF007AFF),
     peerZoneFill = Color(0xFF0F2952).copy(alpha = 0.05f),
     matchingDigitFill = Color(0xFF007AFF),
@@ -300,15 +300,15 @@ val SlateInkDarkScheme: ColorScheme = darkColorScheme(
 val SlateInkDarkGlass = GlassPalette(
     isDark = true,
     backdropBase = Color(0xFF090B10),
-    lavaBlob0 = Color(0xFF1B52DE), // deep cobalt
-    lavaBlob1 = Color(0xFF4F26C7), // indigo
-    lavaBlob2 = Color(0xFF8A2E8C), // warm violet
-    lavaBlob3 = Color(0xFFB36324), // subtle amber glow
-    lavaBlob4 = Color(0xFF116D94), // deep ocean cyan
-    surfaceFill = Color.White.copy(alpha = 0.075f),
-    interactiveFill = Color.White.copy(alpha = 0.12f),
+    lavaBlob0 = Color(0xFF2B78FF), // vivid cobalt
+    lavaBlob1 = Color(0xFF7A47FF), // glowing indigo
+    lavaBlob2 = Color(0xFFD645ED), // warm violet
+    lavaBlob3 = Color(0xFFFF8838), // subtle warm amber
+    lavaBlob4 = Color(0xFF1AD2EB), // luminous cyan
+    surfaceFill = Color.White.copy(alpha = 0.08f),
+    interactiveFill = Color.White.copy(alpha = 0.13f),
     modalFill = Color(0xBA0E1320),
-    controlTrack = Color.White.copy(alpha = 0.065f),
+    controlTrack = Color.White.copy(alpha = 0.07f),
     specularRimTop = Color.White.copy(alpha = 0.45f),
     specularRimMid = Color.White.copy(alpha = 0.15f),
     specularRimBottom = Color.White.copy(alpha = 0.05f),
@@ -319,7 +319,7 @@ val SlateInkDarkGlass = GlassPalette(
 )
 
 val SlateInkDarkBoardColors = SudokuBoardColors(
-    boardSurface = Color.White.copy(alpha = 0.07f),
+    boardSurface = Color.White.copy(alpha = 0.08f),
     gridHairline = Color.White.copy(alpha = 0.12f),
     subgridBorder = Color.White.copy(alpha = 0.36f),
     outerBorder = Color.White.copy(alpha = 0.34f),
@@ -338,7 +338,7 @@ val SlateInkDarkBoardColors = SudokuBoardColors(
     waveHighlightFill = Color(0x593B82F6)
 )
 
-// ---------------- 3. OLED NIGHT (Pure Black + Bioluminescent Deep Amber-Indigo-Violet Lava) ----------------
+// ---------------- 3. OLED NIGHT (Pure Black + Bright Bioluminescent Amber-Indigo-Violet Lava) ----------------
 
 val OledNightScheme: ColorScheme = darkColorScheme(
     primary = Color(0xFFF4CF82),
@@ -365,15 +365,15 @@ val OledNightScheme: ColorScheme = darkColorScheme(
 val OledNightGlass = GlassPalette(
     isDark = true,
     backdropBase = Color(0xFF000000),
-    lavaBlob0 = Color(0xFF8A5914), // warm amber lava
-    lavaBlob1 = Color(0xFF1D3A8A), // deep cobalt
-    lavaBlob2 = Color(0xFF632175), // warm violet
-    lavaBlob3 = Color(0xFF372280), // deep indigo
-    lavaBlob4 = Color(0xFF0D5947), // jade ember
-    surfaceFill = Color.White.copy(alpha = 0.07f),
-    interactiveFill = Color.White.copy(alpha = 0.11f),
+    lavaBlob0 = Color(0xFFFF9B30), // glowing amber lava
+    lavaBlob1 = Color(0xFF3370FF), // bright cobalt
+    lavaBlob2 = Color(0xFFBD47F5), // glowing violet
+    lavaBlob3 = Color(0xFF6344FF), // luminous indigo
+    lavaBlob4 = Color(0xFF17C99B), // bioluminescent jade
+    surfaceFill = Color.White.copy(alpha = 0.08f),
+    interactiveFill = Color.White.copy(alpha = 0.12f),
     modalFill = Color(0xBF0A0B10),
-    controlTrack = Color.White.copy(alpha = 0.06f),
+    controlTrack = Color.White.copy(alpha = 0.065f),
     specularRimTop = Color.White.copy(alpha = 0.45f),
     specularRimMid = Color.White.copy(alpha = 0.14f),
     specularRimBottom = Color.White.copy(alpha = 0.05f),
@@ -384,7 +384,7 @@ val OledNightGlass = GlassPalette(
 )
 
 val OledNightBoardColors = SudokuBoardColors(
-    boardSurface = Color.White.copy(alpha = 0.065f),
+    boardSurface = Color.White.copy(alpha = 0.08f),
     gridHairline = Color.White.copy(alpha = 0.12f),
     subgridBorder = Color.White.copy(alpha = 0.34f),
     outerBorder = Color.White.copy(alpha = 0.30f),
@@ -405,7 +405,7 @@ val OledNightBoardColors = SudokuBoardColors(
 
 fun dynamicBoardColorsFromScheme(scheme: ColorScheme, isDark: Boolean): SudokuBoardColors {
     return SudokuBoardColors(
-        boardSurface = Color.White.copy(alpha = if (isDark) 0.07f else 0.64f),
+        boardSurface = Color.White.copy(alpha = if (isDark) 0.08f else 0.54f),
         gridHairline = (if (isDark) Color.White else Color.Black).copy(alpha = 0.12f),
         subgridBorder = (if (isDark) Color.White else Color.Black).copy(alpha = if (isDark) 0.36f else 0.44f),
         outerBorder = Color.White.copy(alpha = if (isDark) 0.32f else 0.72f),
@@ -433,12 +433,12 @@ fun dynamicGlassPaletteFromScheme(scheme: ColorScheme, isDark: Boolean): GlassPa
             lavaBlob0 = scheme.primary,
             lavaBlob1 = scheme.tertiary,
             lavaBlob2 = scheme.secondary,
-            lavaBlob3 = scheme.primaryContainer,
-            lavaBlob4 = scheme.tertiaryContainer,
-            surfaceFill = Color.White.copy(alpha = 0.075f),
-            interactiveFill = Color.White.copy(alpha = 0.12f),
+            lavaBlob3 = scheme.primary,
+            lavaBlob4 = scheme.tertiary,
+            surfaceFill = Color.White.copy(alpha = 0.08f),
+            interactiveFill = Color.White.copy(alpha = 0.13f),
             modalFill = scheme.surface.copy(alpha = 0.74f),
-            controlTrack = Color.White.copy(alpha = 0.065f),
+            controlTrack = Color.White.copy(alpha = 0.07f),
             specularRimTop = Color.White.copy(alpha = 0.45f),
             specularRimMid = Color.White.copy(alpha = 0.14f),
             specularRimBottom = Color.White.copy(alpha = 0.05f),
@@ -451,15 +451,15 @@ fun dynamicGlassPaletteFromScheme(scheme: ColorScheme, isDark: Boolean): GlassPa
         GlassPalette(
             isDark = false,
             backdropBase = Color(0xFFF4F6FA),
-            lavaBlob0 = scheme.primary.copy(alpha = 0.55f),
-            lavaBlob1 = scheme.tertiary.copy(alpha = 0.52f),
-            lavaBlob2 = scheme.secondary.copy(alpha = 0.45f),
+            lavaBlob0 = scheme.primary,
+            lavaBlob1 = scheme.tertiary,
+            lavaBlob2 = scheme.secondary,
             lavaBlob3 = scheme.primaryContainer,
             lavaBlob4 = scheme.tertiaryContainer,
-            surfaceFill = Color.White.copy(alpha = 0.58f),
-            interactiveFill = Color.White.copy(alpha = 0.74f),
+            surfaceFill = Color.White.copy(alpha = 0.50f),
+            interactiveFill = Color.White.copy(alpha = 0.65f),
             modalFill = Color.White.copy(alpha = 0.80f),
-            controlTrack = Color.Black.copy(alpha = 0.075f),
+            controlTrack = Color.Black.copy(alpha = 0.08f),
             specularRimTop = Color.White.copy(alpha = 0.94f),
             specularRimMid = Color.White.copy(alpha = 0.42f),
             specularRimBottom = Color.White.copy(alpha = 0.14f),

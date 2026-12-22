@@ -1,6 +1,5 @@
 package com.atelier.sudoku.ui.theme
 
-import android.graphics.Paint as AndroidPaint
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -67,12 +66,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,9 +86,9 @@ import kotlin.math.sqrt
 private const val TWO_PI = (2.0 * PI).toFloat()
 
 /**
- * AGSL fragment shader (Android 13+ / API 33+) computing a smooth 5-blob metaball scalar field
- * with vertical buoyancy, horizontal sway, liquid wax stretching, organic necking/merging, and
- * soft bioluminescent core glow. Runs 100% on the GPU with zero Compose recompositions.
+ * AGSL fragment shader (Android 13+ / API 33+) computing a vivid 5-blob metaball scalar field
+ * with vertical buoyancy, horizontal sway, organic wax stretching/merging, and unmistakable
+ * bioluminescent glow in Dark Mode / luminous pastel wax in Light Mode.
  */
 private const val LAVA_LAMP_AGSL = """
 uniform float2 uResolution;
@@ -109,50 +108,50 @@ uniform float4 uC4;
 float waxField(float2 uv, float2 center, float radius, float stretchY) {
     float stretchX = 1.0 / sqrt(stretchY);
     float2 d = (uv - center) / float2(stretchX, stretchY);
-    return (radius * radius) / (dot(d, d) + 0.014);
+    return (radius * radius) / (dot(d, d) + 0.018);
 }
 
 half4 main(float2 fragCoord) {
     float minDim = max(min(uResolution.x, uResolution.y), 1.0);
     float2 uv = (fragCoord - 0.5 * uResolution) / minDim;
 
-    // 5 organic wax blobs rising, sinking, swaying, and elongating along asynchronous cycles
-    float s0 = 1.14 + 0.18 * abs(cos(uP0));
-    float2 p0 = float2(-0.24 + 0.22 * sin(uP0 + 0.4) + 0.05 * cos(2.0 * uP0), 0.62 * sin(uP0));
-    float f0 = waxField(uv, p0, 0.34 * (1.0 + 0.08 * sin(uP0)), s0);
+    // 5 large organic wax blobs (260dp–400dp equivalent) rising, sinking, swaying & merging
+    float s0 = 1.15 + 0.18 * abs(cos(uP0));
+    float2 p0 = float2(-0.22 + 0.24 * sin(uP0 + 0.4) + 0.05 * cos(2.0 * uP0), 0.64 * sin(uP0));
+    float f0 = waxField(uv, p0, 0.43 * (1.0 + 0.08 * sin(uP0)), s0);
 
     float s1 = 1.18 + 0.16 * abs(cos(uP1));
-    float2 p1 = float2(0.26 + 0.20 * cos(uP1) - 0.05 * sin(2.0 * uP1), -0.68 * sin(uP1 + 0.9));
-    float f1 = waxField(uv, p1, 0.31 * (1.0 + 0.09 * cos(uP1)), s1);
+    float2 p1 = float2(0.24 + 0.22 * cos(uP1) - 0.05 * sin(2.0 * uP1), -0.68 * sin(uP1 + 0.9));
+    float f1 = waxField(uv, p1, 0.40 * (1.0 + 0.09 * cos(uP1)), s1);
 
-    float s2 = 1.15 + 0.20 * abs(cos(uP2));
+    float s2 = 1.16 + 0.20 * abs(cos(uP2));
     float2 p2 = float2(0.02 + 0.30 * sin(uP2 + 2.1), 0.72 * cos(uP2));
-    float f2 = waxField(uv, p2, 0.36 * (1.0 + 0.07 * sin(uP2 + 1.0)), s2);
+    float f2 = waxField(uv, p2, 0.46 * (1.0 + 0.07 * sin(uP2 + 1.0)), s2);
 
-    float s3 = 1.12 + 0.15 * abs(cos(uP3));
-    float2 p3 = float2(-0.30 + 0.25 * cos(uP3 + 1.4), -0.56 * cos(uP3 + 0.5));
-    float f3 = waxField(uv, p3, 0.27 * (1.0 + 0.10 * sin(uP3)), s3);
+    float s3 = 1.13 + 0.15 * abs(cos(uP3));
+    float2 p3 = float2(-0.28 + 0.26 * cos(uP3 + 1.4), -0.58 * cos(uP3 + 0.5));
+    float f3 = waxField(uv, p3, 0.36 * (1.0 + 0.10 * sin(uP3)), s3);
 
     float s4 = 1.16 + 0.17 * abs(cos(uP4));
     float2 p4 = float2(0.24 + 0.24 * sin(uP4 + 3.4), 0.58 * sin(uP4 + 2.2));
-    float f4 = waxField(uv, p4, 0.29 * (1.0 + 0.08 * cos(uP4 + 0.6)), s4);
+    float f4 = waxField(uv, p4, 0.38 * (1.0 + 0.08 * cos(uP4 + 0.6)), s4);
 
     float total = f0 + f1 + f2 + f3 + f4;
     float3 waxColor = (uC0.rgb * f0 + uC1.rgb * f1 + uC2.rgb * f2 + uC3.rgb * f3 + uC4.rgb * f4) / max(total, 0.0001);
 
-    float outerWash = smoothstep(0.24, 1.08, total);
-    float liquidBody = smoothstep(0.86, 1.42, total);
-    float innerCore = smoothstep(1.38, 2.65, total);
+    float outerWash = smoothstep(0.32, 1.25, total);
+    float liquidBody = smoothstep(0.95, 1.55, total);
+    float innerCore = smoothstep(1.50, 2.85, total);
 
     float3 col;
     if (uIsDark > 0.5) {
-        col = mix(uBase.rgb, waxColor, outerWash * 0.46);
-        col = mix(col, waxColor * 1.16, liquidBody * 0.48);
-        col += waxColor * innerCore * 0.16;
+        col = mix(uBase.rgb, waxColor, outerWash * 0.52);
+        col = mix(col, waxColor * 1.12, liquidBody * 0.60);
+        col += waxColor * innerCore * 0.22;
     } else {
-        col = mix(uBase.rgb, waxColor, outerWash * 0.38);
-        col = mix(col, waxColor, liquidBody * 0.34);
-        col = mix(col, float3(1.0, 1.0, 1.0), innerCore * 0.14);
+        col = mix(uBase.rgb, waxColor, outerWash * 0.48);
+        col = mix(col, waxColor, liquidBody * 0.52);
+        col = mix(col, float3(1.0, 1.0, 1.0), innerCore * 0.16);
     }
 
     return half4(clamp(col, 0.0, 1.0), 1.0);
@@ -192,13 +191,10 @@ object GlassMotion {
 
 /**
  * Fluid, GPU-accelerated "Lava Lamp" background with ZERO per-frame Compose recompositions:
- * - Android 13+ (API 33+): True AGSL [RuntimeShader] metaball field with 5 morphing, rising,
- *   sinking, and merging wax blobs (16–30s asynchronous cycles).
- * - Android 12 (API 31–32): Graceful high-FPS [Modifier.drawBehind] fallback rendering 5
- *   stretched, soft-edged buoyant wax blobs along identical asynchronous paths.
- *
- * All animation [androidx.compose.runtime.State] values are read strictly inside `drawBehind`
- * so Compose skips Composition and Layout on every animation frame, locking gameplay at 60/120fps.
+ * - Android 13+ (API 33+): True AGSL [RuntimeShader] metaball field with 5 luminous morphing,
+ *   rising, sinking, and merging wax blobs (16–30s asynchronous cycles) via [ShaderBrush].
+ * - Android 12 (API 31–32) or shader fallback: High-FPS [Modifier.drawBehind] rendering 5 large
+ *   (260dp–400dp) stretched buoyant wax blobs with vibrant 0.55–0.65 core luminance.
  */
 @Composable
 fun DynamicAmbientOrbsBackground(
@@ -254,14 +250,16 @@ fun DynamicAmbientOrbsBackground(
         label = "lava_p4"
     )
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val runtimeShader = remember { RuntimeShader(LAVA_LAMP_AGSL) }
-        val shaderPaint = remember(runtimeShader) {
-            AndroidPaint().apply {
-                isAntiAlias = true
-                shader = runtimeShader
-            }
+    val runtimeShader = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { RuntimeShader(LAVA_LAMP_AGSL) }.getOrNull()
+        } else {
+            null
         }
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && runtimeShader != null) {
+        val shaderBrush = remember(runtimeShader) { ShaderBrush(runtimeShader) }
 
         Box(
             modifier = modifier
@@ -281,18 +279,11 @@ fun DynamicAmbientOrbsBackground(
                     runtimeShader.setColorUniform4("uC2", glass.lavaBlob2)
                     runtimeShader.setColorUniform4("uC3", glass.lavaBlob3)
                     runtimeShader.setColorUniform4("uC4", glass.lavaBlob4)
-                    shaderPaint.shader = runtimeShader
-                    drawContext.canvas.nativeCanvas.drawRect(
-                        0f,
-                        0f,
-                        size.width,
-                        size.height,
-                        shaderPaint
-                    )
+                    drawRect(brush = shaderBrush)
                 }
         )
     } else {
-        // Android 12 (API 31–32) graceful fallback: 5 buoyant, stretched organic wax blobs
+        // Android 12 (API 31–32) graceful fallback: 5 large vibrant stretched wax blobs (280–400dp)
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -306,41 +297,41 @@ fun DynamicAmbientOrbsBackground(
                     val t3 = p3State.value
                     val t4 = p4State.value
 
-                    val alphaPrimary = if (glass.isDark) 0.56f else 0.68f
-                    val alphaSecondary = if (glass.isDark) 0.48f else 0.60f
+                    val alphaPrimary = if (glass.isDark) 0.64f else 0.60f
+                    val alphaSecondary = if (glass.isDark) 0.56f else 0.52f
 
                     drawBuoyantWaxBlob(
                         color = glass.lavaBlob0,
                         center = Offset(w * (0.28f + 0.22f * sin(t0 + 0.4f)), h * (0.50f + 0.34f * sin(t0))),
-                        radiusPx = 175.dp.toPx() * (1f + 0.08f * sin(t0)),
+                        radiusPx = 190.dp.toPx() * (1f + 0.08f * sin(t0)),
                         stretchY = 1.15f + 0.16f * abs(cos(t0)),
                         peakAlpha = alphaPrimary
                     )
                     drawBuoyantWaxBlob(
                         color = glass.lavaBlob1,
                         center = Offset(w * (0.74f + 0.20f * cos(t1)), h * (0.50f - 0.36f * sin(t1 + 0.9f))),
-                        radiusPx = 160.dp.toPx() * (1f + 0.09f * cos(t1)),
+                        radiusPx = 175.dp.toPx() * (1f + 0.09f * cos(t1)),
                         stretchY = 1.18f + 0.15f * abs(cos(t1)),
                         peakAlpha = alphaPrimary
                     )
                     drawBuoyantWaxBlob(
                         color = glass.lavaBlob2,
                         center = Offset(w * (0.52f + 0.28f * sin(t2 + 2.1f)), h * (0.50f + 0.38f * cos(t2))),
-                        radiusPx = 190.dp.toPx() * (1f + 0.07f * sin(t2 + 1f)),
+                        radiusPx = 200.dp.toPx() * (1f + 0.07f * sin(t2 + 1f)),
                         stretchY = 1.14f + 0.18f * abs(cos(t2)),
                         peakAlpha = alphaSecondary
                     )
                     drawBuoyantWaxBlob(
                         color = glass.lavaBlob3,
                         center = Offset(w * (0.22f + 0.24f * cos(t3 + 1.4f)), h * (0.50f - 0.30f * cos(t3 + 0.5f))),
-                        radiusPx = 135.dp.toPx() * (1f + 0.10f * sin(t3)),
+                        radiusPx = 150.dp.toPx() * (1f + 0.10f * sin(t3)),
                         stretchY = 1.12f + 0.14f * abs(cos(t3)),
                         peakAlpha = alphaSecondary
                     )
                     drawBuoyantWaxBlob(
                         color = glass.lavaBlob4,
                         center = Offset(w * (0.72f + 0.22f * sin(t4 + 3.4f)), h * (0.50f + 0.32f * sin(t4 + 2.2f))),
-                        radiusPx = 148.dp.toPx() * (1f + 0.08f * cos(t4 + 0.6f)),
+                        radiusPx = 165.dp.toPx() * (1f + 0.08f * cos(t4 + 0.6f)),
                         stretchY = 1.16f + 0.15f * abs(cos(t4)),
                         peakAlpha = alphaSecondary
                     )
@@ -366,9 +357,9 @@ private fun DrawScope.drawBuoyantWaxBlob(
         drawCircle(
             brush = Brush.radialGradient(
                 0.00f to color.copy(alpha = peakAlpha),
-                0.32f to color.copy(alpha = peakAlpha * 0.70f),
-                0.60f to color.copy(alpha = peakAlpha * 0.28f),
-                0.84f to color.copy(alpha = peakAlpha * 0.07f),
+                0.35f to color.copy(alpha = peakAlpha * 0.74f),
+                0.64f to color.copy(alpha = peakAlpha * 0.32f),
+                0.86f to color.copy(alpha = peakAlpha * 0.08f),
                 1.00f to Color.Transparent,
                 center = center,
                 radius = radiusPx
